@@ -10,6 +10,7 @@ import time
 BROKER = 'ugso-mqtt-broker.service'
 CONNECTED = re.compile(r"^New client connected from (\d+\.\d+\.\d+\.\d+):(\d+) as (.+) \(p\d+, c[01], k\d+(?:, u'([^']+)')?\)\.$")
 OPENED = re.compile(r'^New connection from (\d+\.\d+\.\d+\.\d+):(\d+) on port \d+\.$')
+LOG_TIMESTAMP = re.compile(r'^\d{1,20}(?:\.\d+)?:[ \t]*')
 
 
 def bounded_command(args, limit=2 * 1024 * 1024):
@@ -57,6 +58,9 @@ def connected_users(journal, peers):
             continue
         if not isinstance(message, str):
             continue
+        # stderr messages retain Mosquitto's own Unix timestamp inside journald MESSAGE.
+        # Accept both the standard timestamped form and plain messages.
+        message = LOG_TIMESTAMP.sub('', message, count=1)
         opening = OPENED.fullmatch(message)
         if opening:
             address, port = opening.groups()

@@ -15,6 +15,21 @@ def connect(user, client='zigbee-garage', port=50000):
 
 
 class ConnectionTests(unittest.TestCase):
+    def test_raw_mosquitto_timestamped_journal_messages_are_recognized(self):
+        for prefix in ('1798372800: ', '1798372800:', '1798372800.125: ', ''):
+            with self.subTest(prefix=prefix):
+                users, unmatched = connected_users(journal(prefix + connect('mqtt-test')),
+                                                   {('192.168.10.20', 50000)})
+                self.assertEqual(unmatched, 0)
+                self.assertEqual(users['mqtt-test'][0]['client_id'], 'zigbee-garage')
+
+    def test_timestamped_new_socket_does_not_inherit_previous_login(self):
+        users, unmatched = connected_users(journal('1798372800: ' + connect('old'),
+            '1798372801: New connection from 192.168.10.20:50000 on port 1883.'),
+            {('192.168.10.20', 50000)})
+        self.assertEqual(users, {})
+        self.assertEqual(unmatched, 1)
+
     def test_multiple_connections_per_user_and_no_password_data(self):
         data, unknown = connected_users(journal(connect('garage'), connect('garage', 'tablet', 50001)),
                                         {('192.168.10.20', 50000), ('192.168.10.20', 50001)})

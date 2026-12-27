@@ -51,7 +51,7 @@ class LiveConnectionTests(unittest.TestCase):
                         if args[0].endswith('systemctl'):
                             return 'a' * 32
                         if args[0].endswith('journalctl'):
-                            return '\n'.join(json.dumps({'MESSAGE': line.partition(': ')[2]})
+                            return '\n'.join(json.dumps({'MESSAGE': line})
                                              for line in (root / 'broker.log').read_text().splitlines())
                         return bounded_command(args)
 
