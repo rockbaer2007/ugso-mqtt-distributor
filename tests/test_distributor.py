@@ -81,7 +81,9 @@ class ControllerTests(unittest.TestCase):
         with patch('distributor.controller.run', return_value=''):
             data = self.manager.dispatch({'action': 'state'})
         self.assertNotIn('hash', json.dumps(data))
-        self.assertEqual(data['users'], [{'name': 'ha', 'enabled': True}])
+        self.assertEqual(data['users'][0]['name'], 'ha')
+        self.assertTrue(data['users'][0]['enabled'])
+        self.assertIn('connection_status', data['users'][0])
 
     def test_occupied_port_changes_nothing(self):
         with patch.object(self.manager, 'port_available', side_effect=OSError()), \

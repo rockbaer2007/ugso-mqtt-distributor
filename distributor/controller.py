@@ -16,11 +16,12 @@ import time
 from pathlib import Path
 
 from .config import BASE, DATA, SOCKET, atomic, bridge, password, read_settings, render, username, validate
+from .connections import ConnectionMonitor, user_connection
 
 BROKER = 'ugso-mqtt-broker.service'
 WEB = 'ugso-mqtt-web.service'
 FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json')
-MAX_MESSAGE = 65536
+MAX_MESSAGE = 2 * 1024 * 1024
 
 
 def run(args):
@@ -36,6 +37,7 @@ class Controller:
         self.base, self.backup_dir, self.gid = Path(base), Path(backup), gid
         self.lock = threading.Lock()
         self.web_restart_pending = False
+        self.monitor = ConnectionMonitor()
 
     def users(self):
         return json.loads((self.base / 'users.json').read_text(encoding='utf-8'))
@@ -104,6 +106,7 @@ class Controller:
             self.web_restart_pending = False
 
     def apply(self, settings, users, bridges=None):
+        self.monitor.invalidate()
         old_settings, old_users, old_bridges = read_settings(self.base), self.users(), self.bridges()
         bridges = old_bridges if bridges is None else bridges
         render(settings, self.base, bridges=bridges)
@@ -124,6 +127,7 @@ class Controller:
             except Exception:
                 raise RuntimeError('Änderung zurückgenommen; MQTT-Dienst bitte lokal prüfen.') from exc
             raise RuntimeError('Änderung zurückgenommen; bisherige Konfiguration wieder aktiv.') from exc
+        self.monitor.invalidate()
         result = {'backup': saved, 'message': 'Gespeichert. MQTT-Clients verbinden sich neu.'}
         if settings['web_port'] != old_settings['web_port']:
             self.web_restart_pending = True
@@ -145,8 +149,10 @@ class Controller:
                     active = True
                 except RuntimeError:
                     active = False
+                connections = self.monitor.snapshot(settings, active)
                 return {'settings': settings, 'active': active,
-                        'users': [{'name': k, 'enabled': v['enabled']} for k, v in sorted(self.users().items())],
+                        'connections': {k: v for k, v in connections.items() if k != 'users'},
+                        'users': [{'name': k, 'enabled': v['enabled'], **user_connection(k, connections)} for k, v in sorted(self.users().items())],
                         'bridges': [{'id': key, **{k: v for k, v in value.items() if k != 'password'},
                                      'password_set': bool(value.get('password'))} for key, value in sorted(self.bridges().items())]}
             if action == 'backup':

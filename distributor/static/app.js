@@ -1,6 +1,7 @@
 'use strict';
 let state;
 let busy = false;
+let polling = false;
 const el = id => document.getElementById(id);
 function status(message, error = false) {
   el('status').textContent = message;
@@ -27,18 +28,22 @@ async function load() {
   el('address').textContent = `MQTT: ${s.bind}:${s.mqtt_port}`;
   el('broker').textContent = state.active ? 'MQTT-Broker läuft' : 'MQTT-Broker ist nicht bereit';
   el('dot').classList.toggle('active', state.active);
+  connectionTime(state.connections);
   const users = el('users');
   users.replaceChildren();
   if (!state.users.length) users.textContent = 'Noch kein MQTT-Zugang. Lege oben den ersten Benutzer an.';
   for (const user of state.users) {
     const row = document.createElement('div'); row.className = 'user';
-    const title = document.createElement('strong'); title.textContent = `${user.name} · ${user.enabled ? 'Aktiv' : 'Deaktiviert'} · Lesen / Schreiben`;
+    const info = document.createElement('div');
+    const title = document.createElement('strong'); title.textContent = `${user.name} · ${user.enabled ? 'Zugang aktiviert' : 'Zugang deaktiviert'} · Lesen / Schreiben`;
+    const live = document.createElement('p'); live.className = 'connection-status'; live.dataset.mqttUser = user.name;
+    connectionBadge(live, user); info.append(title, live);
     const actions = document.createElement('div'); actions.className = 'actions';
     const edit = document.createElement('button'); edit.textContent = 'Bearbeiten';
     edit.addEventListener('click', () => { el('username').value = user.name; el('password').value = ''; el('enabled').checked = user.enabled; el('username').focus(); });
     const remove = document.createElement('button'); remove.textContent = 'Entfernen'; remove.className = 'danger';
     remove.addEventListener('click', () => { if (confirm(`MQTT-Zugang „${user.name}“ entfernen? Zugehörige Clients verlieren den Zugriff.`)) change({action: 'user_delete', name: user.name}); });
-    actions.append(edit, remove); row.append(title, actions); users.append(row);
+    actions.append(edit, remove); row.append(info, actions); users.append(row);
   }
   const bridges = el('bridges'); bridges.replaceChildren();
   if (!state.bridges?.length) bridges.textContent = 'Noch keine Ausgangsverbindung eingerichtet.';
@@ -58,6 +63,36 @@ async function load() {
     remove.addEventListener('click', () => { if (confirm(`Ausgang „${target.name}“ entfernen? Bereits weitergeleitete Daten am Ziel bleiben erhalten.`)) change({action: 'bridge_delete', id: target.id}); });
     actions.append(edit, remove); row.append(text, actions); bridges.append(row);
   }
+}
+function connectionBadge(node, user) {
+  const status = user?.connection_status || 'unknown';
+  node.dataset.status = status;
+  if (status === 'connected') {
+    const count = `${user.connection_count_complete ? '' : 'Mindestens '}${user.connection_count}`;
+    node.textContent = `● Verbunden · ${count} Client(s) · ${user.clients.map(client => `${client.client_id} (${client.address})`).join(', ')}${user.clients_truncated ? ' · Weitere verbunden' : ''}`;
+  } else {
+    node.textContent = status === 'disconnected' ? '○ Nicht verbunden' : '? Status unbekannt';
+  }
+}
+function connectionTime(snapshot) {
+  el('connections-updated').textContent = snapshot?.available
+    ? `Live-Status geprüft: ${new Date(snapshot.updated_at).toLocaleTimeString()}${snapshot.complete ? '' : ' · Nicht alle TCP-Verbindungen sind einem Benutzer zuordenbar.'}`
+    : 'Live-Status derzeit nicht verfügbar. Zugang aktiviert ist keine Verbindungsbestätigung.';
+}
+async function pollConnections() {
+  if (busy || polling || !state || document.visibilityState === 'hidden') return;
+  polling = true;
+  try {
+    const current = await request('/api/state');
+    state.csrf = current.csrf;
+    el('broker').textContent = current.active ? 'MQTT-Broker läuft' : 'MQTT-Broker ist nicht bereit';
+    el('dot').classList.toggle('active', current.active);
+    connectionTime(current.connections);
+    document.querySelectorAll('[data-mqtt-user]').forEach(node => connectionBadge(node, current.users.find(user => user.name === node.dataset.mqttUser)));
+  } catch (error) {
+    connectionTime(null);
+    document.querySelectorAll('[data-mqtt-user]').forEach(node => connectionBadge(node, null));
+  } finally { polling = false; }
 }
 function editBridge(target) {
   el('bridge-heading').textContent = target ? 'MQTT-Ziel bearbeiten' : 'MQTT-Ziel anlegen';
@@ -115,3 +150,5 @@ el('bridge-form').addEventListener('submit', event => {
 });
 el('refresh').addEventListener('click', async () => { setBusy(true); try { await load(); status('Aktualisiert.'); } catch (error) { status(error.message, true); } finally { setBusy(false); } });
 load().then(() => status('Bereit.')).catch(error => status(error.message, true));
+setInterval(pollConnections, 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollConnections(); });

@@ -16,7 +16,7 @@ PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
 ReadWritePaths=/etc/ugso-mqtt-distributor /var/backups/ugso-mqtt-distributor /run/ugso-mqtt-distributor
-RestrictAddressFamilies=AF_UNIX AF_INET
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

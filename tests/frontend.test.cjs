@@ -1,0 +1,54 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('live status updates preserve form drafts and replace stale online status after errors', async () => {
+  const all = [];
+  class Element {
+    constructor(id) { this.id = id; this.value = ''; this.dataset = {}; this.children = []; this.textContent = ''; this.classList = {toggle() {}}; all.push(this); }
+    append(...children) { this.children.push(...children); }
+    replaceChildren() { this.children = []; }
+    addEventListener() {}
+  }
+  const elements = new Map();
+  const html = fs.readFileSync(path.join(__dirname, '../distributor/templates/index.html'), 'utf8');
+  for (const match of html.matchAll(/\bid="([^"]+)"/g)) elements.set(match[1], new Element(match[1]));
+  let failing = false;
+  const response = {
+    csrf: 'token', active: true,
+    settings: {name: 'Saved name', bind: '192.168.10.8', network: '192.168.10.0/24', mqtt_port: 1883, web_port: 8080},
+    users: [{name: 'garage', enabled: true, connection_status: 'connected', connection_count: 2,
+      connection_count_complete: true, clients: [{client_id: '<img src=x>', address: '192.168.10.20'}]}],
+    bridges: [], connections: {available: true, complete: true, updated_at: '2026-12-27T12:00:00Z'}
+  };
+  const context = vm.createContext({
+    document: {
+      visibilityState: 'visible', addEventListener() {},
+      getElementById: id => { assert.ok(elements.has(id), `Missing UI element: ${id}`); return elements.get(id); },
+      createElement: () => new Element(),
+      querySelectorAll: selector => selector === '[data-mqtt-user]' ? all.filter(x => x.dataset.mqttUser) : []
+    },
+    fetch: async () => { if (failing) throw new Error('offline'); return {ok: true, json: async () => JSON.parse(JSON.stringify(response))}; },
+    setInterval() {}, setTimeout() {}, URL, location: {hostname: '192.168.10.8'}, confirm: () => false
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../distributor/static/app.js'), 'utf8'), context);
+  await new Promise(resolve => setImmediate(resolve));
+  const badge = all.find(x => x.dataset.mqttUser === 'garage');
+  assert.equal(badge.dataset.status, 'connected');
+  assert.match(badge.textContent, /2 Client/);
+  assert.match(badge.textContent, /<img src=x>/); // Rendered as textContent, never parsed as HTML.
+  elements.get('server-name').value = 'Unsaved server draft';
+  elements.get('bridge-host').value = '192.168.10.197';
+  response.users[0].connection_status = 'disconnected';
+  response.users[0].clients = [];
+  await context.pollConnections();
+  assert.equal(badge.dataset.status, 'disconnected');
+  assert.equal(elements.get('server-name').value, 'Unsaved server draft');
+  assert.equal(elements.get('bridge-host').value, '192.168.10.197');
+  failing = true;
+  await context.pollConnections();
+  assert.equal(badge.dataset.status, 'unknown');
+  assert.match(badge.textContent, /unbekannt/);
+});
