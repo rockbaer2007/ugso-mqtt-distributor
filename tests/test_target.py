@@ -5,7 +5,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from distributor.controller import Controller
-from distributor.target import Echoes, command_topic, permits_return
+from distributor.target import Echoes, Outbox, permits_return
+from types import SimpleNamespace
 from test_bridges import TARGET
 from test_distributor import SETTINGS
 
@@ -44,6 +45,19 @@ class RoutingTests(unittest.TestCase):
         for i in range(3000):
             echoes.mark(str(i), b'x')
         self.assertEqual(len(echoes.items), 2048)
+
+    def test_outbox_preserves_fifo_and_is_bounded_without_partial_enqueue(self):
+        outbox = Outbox()
+        for i in range(4096):
+            self.assertTrue(outbox.put(SimpleNamespace(topic=f'fixture/{i}', payload=b'value', qos=1, retain=True)))
+        self.assertFalse(outbox.put(SimpleNamespace(topic='extra', payload=b'no', qos=1, retain=True)))
+        self.assertEqual(outbox.peek()[0][0], 'fixture/0')
+        outbox.sent(outbox.peek())
+        self.assertEqual(outbox.peek()[0][0], 'fixture/1')
+        outbox.clear()
+        self.assertIsNone(outbox.peek())
+        self.assertEqual(outbox.size, 0)
+        self.assertFalse(outbox.put(SimpleNamespace(topic='large', payload=b'x' * (16 * 1024 * 1024), qos=1, retain=True)))
 
 
 class LifecycleTests(unittest.TestCase):

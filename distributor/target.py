@@ -78,6 +78,38 @@ class Echoes:
             return until >= self.clock()
 
 
+class Outbox:
+    """Bounded FIFO; callbacks never wait for the other client's network loop."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.items = collections.deque()
+        self.size = 0
+
+    def put(self, message):
+        packet = (message.topic, bytes(message.payload), min(message.qos, 1), bool(message.retain))
+        size = len(packet[0].encode()) + len(packet[1]) + 64
+        with self.lock:
+            if len(self.items) >= 4096 or self.size + size > 16 * 1024 * 1024:
+                return False
+            self.items.append((packet, size))
+            self.size += size
+        return True
+
+    def peek(self):
+        with self.lock:
+            return self.items[0] if self.items else None
+
+    def sent(self, item):
+        with self.lock:
+            if self.items and self.items[0] is item:
+                self.size -= self.items.popleft()[1]
+
+    def clear(self):
+        with self.lock:
+            self.items.clear()
+            self.size = 0
+
+
 class Target:
     def __init__(self, ident, config):
         import paho.mqtt.client as mqtt
@@ -86,6 +118,9 @@ class Target:
         self.lock = threading.RLock()
         self.local_online = self.remote_online = False
         self.remote_echo = Echoes()
+        self.to_remote, self.to_local = Outbox(), Outbox()
+        self.stopped, self.wake, self.failed = threading.Event(), threading.Event(), threading.Event()
+        self.forwarder = None
         self.remote_v5 = config['protocol'] == 'mqttv50'
         self.status_topic = f'ugso/distributor/bridges/{ident}/state'
         self.local = self.client('ugso-local-' + ident, mqtt.MQTTv5)
@@ -146,10 +181,14 @@ class Target:
     def local_disconnect(self, *args):
         with self.lock:
             self.local_online = False
+            self.to_local.clear()
+            self.to_remote.clear()
 
     def remote_disconnect(self, *args):
         with self.lock:
             self.remote_online = False
+            self.to_remote.clear()
+            self.to_local.clear()
             self.status()
 
     def local_message(self, client, userdata, message):
@@ -160,11 +199,9 @@ class Target:
         with self.lock:
             if not self.remote_online:
                 return
-            if not self.remote_v5:
-                self.remote_echo.mark(message.topic, message.payload)
-            result = self.remote.publish(message.topic, message.payload, qos=min(message.qos, 1), retain=message.retain)
-            if result.rc and not self.remote_v5:
-                self.remote_echo.consume(message.topic, message.payload)
+            if not self.to_remote.put(message):
+                self.failed.set()
+            self.wake.set()
 
     def remote_message(self, client, userdata, message):
         if len(message.payload) > 1048576:
@@ -175,15 +212,50 @@ class Target:
             return
         with self.lock:
             if self.local_online:
-                self.local.publish(message.topic, message.payload, qos=min(message.qos, 1), retain=message.retain)
+                if not self.to_local.put(message):
+                    self.failed.set()
+                self.wake.set()
+
+    def drain(self, outbox, client, remote):
+        for _ in range(32):
+            if self.stopped.is_set() or not (self.local_online and self.remote_online):
+                return
+            item = outbox.peek()
+            if item is None:
+                return
+            (topic, payload, qos, retained), _ = item
+            echo = remote and not self.remote_v5
+            if echo:
+                self.remote_echo.mark(topic, payload)
+            result = client.publish(topic, payload, qos=qos, retain=retained)
+            if result.rc:
+                if echo:
+                    self.remote_echo.consume(topic, payload)
+                # Keep the head until Paho's in-flight queue has capacity again.
+                # Network callbacks remain free to process the required PUBACKs.
+                return
+            outbox.sent(item)
+
+    def forward(self):
+        while not self.stopped.is_set():
+            self.wake.clear()
+            self.drain(self.to_local, self.local, False)
+            self.drain(self.to_remote, self.remote, True)
+            self.wake.wait(0.02)
 
     def start(self):
+        self.forwarder = threading.Thread(target=self.forward, name='mqtt-target-forwarder', daemon=True)
+        self.forwarder.start()
         self.local.connect_async(self.config['local_host'], self.config['local_port'], keepalive=30)
         self.remote.connect_async(self.config['host'], self.config['port'], keepalive=30)
         self.local.loop_start()
         self.remote.loop_start()
 
     def close(self):
+        self.stopped.set()
+        self.wake.set()
+        if self.forwarder:
+            self.forwarder.join(timeout=5)
         with self.lock:
             self.remote_online = False
             self.status()
@@ -204,7 +276,9 @@ def main():
     target = Target(ident, config)
     try:
         target.start()
-        stopped.wait()
+        while not stopped.wait(0.25):
+            if target.failed.is_set():
+                raise SystemExit('MQTT-Ziel: Zwischenablage voll; eigener Zieldienst wird neu aufgebaut.')
     finally:
         target.close()
 
