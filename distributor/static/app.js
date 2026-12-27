@@ -33,17 +33,17 @@ async function load() {
   users.replaceChildren();
   if (!state.users.length) users.textContent = 'Noch kein MQTT-Zugang. Lege oben den ersten Benutzer an.';
   for (const user of state.users) {
-    const row = document.createElement('div'); row.className = 'user';
+    const row = document.createElement('div'); row.className = 'user user-account';
     const info = document.createElement('div');
     const title = document.createElement('strong'); title.textContent = `${user.name} · ${user.enabled ? 'Zugang aktiviert' : 'Zugang deaktiviert'} · Lesen / Schreiben`;
     const live = document.createElement('p'); live.className = 'connection-status'; live.dataset.mqttUser = user.name;
-    connectionBadge(live, user); info.append(title, live);
+    connectionBadge(live, user); info.append(title);
     const actions = document.createElement('div'); actions.className = 'actions';
     const edit = document.createElement('button'); edit.textContent = 'Bearbeiten';
     edit.addEventListener('click', () => { el('username').value = user.name; el('password').value = ''; el('enabled').checked = user.enabled; el('username').focus(); });
     const remove = document.createElement('button'); remove.textContent = 'Entfernen'; remove.className = 'danger';
     remove.addEventListener('click', () => { if (confirm(`MQTT-Zugang „${user.name}“ entfernen? Zugehörige Clients verlieren den Zugriff.`)) change({action: 'user_delete', name: user.name}); });
-    actions.append(edit, remove); row.append(info, actions); users.append(row);
+    actions.append(edit, remove); row.append(info, live, actions); users.append(row);
   }
   const bridges = el('bridges'); bridges.replaceChildren();
   if (!state.bridges?.length) bridges.textContent = 'Noch keine Ausgangsverbindung eingerichtet.';
@@ -69,7 +69,7 @@ function connectionBadge(node, user) {
   node.dataset.status = status;
   if (status === 'connected') {
     const count = `${user.connection_count_complete ? '' : 'Mindestens '}${user.connection_count}`;
-    node.textContent = `● Verbunden · ${count} Client(s) · ${user.clients.map(client => `${client.client_id} (${client.address})`).join(', ')}${user.clients_truncated ? ' · Weitere verbunden' : ''}`;
+    node.textContent = `● Verbunden · ${count} ${user.connection_count === 1 ? 'Client' : 'Clients'} · ${user.clients.map(client => `${client.client_id} (${client.address})`).join(', ')}${user.clients_truncated ? ' · Weitere verbunden' : ''}`;
   } else {
     node.textContent = status === 'disconnected' ? '○ Nicht verbunden' : '? Status unbekannt';
   }

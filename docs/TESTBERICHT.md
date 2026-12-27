@@ -1,5 +1,19 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.2 – verbundene Benutzer
+
+27.12.2026: 53 erfolgreiche Python-Tests und ein erfolgreicher Node-Oberflächentest unter Linux. [Linux-Prüfung](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52101722924).
+
+- 50 Unit-/HTTP-Tests, einschließlich mehrerer Clients je Benutzer, Wiederverwendung einer Quell-Portnummer, Begrenzung der angezeigten Client-Liste und Erhalt der korrekten Gesamtanzahl.
+- Fehlende Protokolle oder fehlgeschlagene Diagnose melden unbekannt. Nicht mehr bestehende TCP-Verbindungen werden trotz alter Anmeldezeile nicht als verbunden gemeldet. Unvollständig zuordenbare Verbindungen erzeugen keine falsche definitive Offline-Aussage.
+- Abfrage ausschließlich für die aktuelle systemd-Broker-Instanz; begrenzte Diagnoseausgabe und kurze Zwischenspeicherung.
+- Neuer echter Linux-Test: eigener Mosquitto-Prozess, zwei Clients mit demselben Benutzer (MQTT 5 und MQTT 3.1.1), aktuelle `ss`-Socketdaten und echte Broker-Anmeldezeilen. Anzeige wird von zwei auf einen und anschließend null Clients geprüft. Die Journal-JSON-Hülle und die Instanz-ID werden im Test vorgegeben, ohne einen Systemdienst zu installieren.
+- Bestehende echte Broker-, Discovery- und Rückkanaltests weiter erfolgreich.
+- Node-Test: Live-Statuswechsel ohne Zurücksetzen ungespeicherter Server-/Zieleingaben; bei Verbindungsfehler keine stehenbleibende Online-Anzeige; Client-IDs werden als Text ausgegeben.
+- Installer-/JavaScript-Syntax, Python-Kompilierung, Paketbau und Git-Prüfung erfolgreich.
+
+Auf Windows sind 50 Python-Tests und der Node-Test erfolgreich, drei Linux-Integrationstests werden dort übersprungen. In der Linux-CI werden alle ausgeführt. Der tatsächliche Journalzugriff unter den systemd-Dienstbeschränkungen und die Anzeige am konkreten Raspberry Pi sind nach dem Update noch zu prüfen. Keine vorhandenen Geräte wurden geschaltet und keine Verbindung zu privaten HA-Systemen aufgebaut.
+
 ## Version 0.1.1 – ausgehende Clients und Discovery
 
 27.12.2026: 41 erfolgreiche Tests unter Ubuntu 24.04 mit den Distributionspaketen für Mosquitto, Flask und Waitress. [Erfolgreicher Linux-Lauf](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52101064723).

@@ -37,7 +37,7 @@ test('live status updates preserve form drafts and replace stale online status a
   await new Promise(resolve => setImmediate(resolve));
   const badge = all.find(x => x.dataset.mqttUser === 'garage');
   assert.equal(badge.dataset.status, 'connected');
-  assert.match(badge.textContent, /2 Client/);
+  assert.match(badge.textContent, /2 Clients/);
   assert.match(badge.textContent, /<img src=x>/); // Rendered as textContent, never parsed as HTML.
   elements.get('server-name').value = 'Unsaved server draft';
   elements.get('bridge-host').value = '192.168.10.197';

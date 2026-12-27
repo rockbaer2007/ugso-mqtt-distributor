@@ -1,4 +1,4 @@
-# UGSo MQTT Verteiler 0.1.1
+# UGSo MQTT Verteiler 0.1.2
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
@@ -17,6 +17,7 @@ Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und 
 - Bis zu 20 ausgehende MQTT-Zielverbindungen mit eigener IP, Port, Benutzer und Passwort; mindestens vier Ziele unabhängig konfigurierbar.
 - MQTT 3.1.1 oder MQTT 5 je Ausgang auswählbar. Der zentrale Broker unterstützt beide Protokolle unabhängig davon.
 - Daten-Topics je Ausgang und separate Auswahl „HA-Discovery weiterleiten“; Vorlage ioBroker schaltet Discovery standardmäßig aus.
+- Live-Anzeige je lokalem MQTT-Benutzer: verbunden / nicht verbunden / unbekannt, Anzahl der Clients, Client-IDs und Quell-IP. Automatische Aktualisierung etwa alle fünf Sekunden.
 
 ## Pi vorbereiten
 
@@ -29,8 +30,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.1/ugso-mqtt-distributor-0.1.1.tar.gz
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.1/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.2/ugso-mqtt-distributor-0.1.2.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.2/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -39,8 +40,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.1.tar.gz
-cd ugso-mqtt-distributor-0.1.1
+tar -xzf ugso-mqtt-distributor-0.1.2.tar.gz
+cd ugso-mqtt-distributor-0.1.2
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 
@@ -59,6 +60,10 @@ Der Webdienst prüft die tatsächliche Absender-IP, den HTTP-Host, Origin und Si
 ## Clients verbinden
 
 Für jeden Dienst einen eigenen Benutzer anlegen, beispielsweise `zigbee_garage`, `zigbee_og`, `ha`, `iobroker`. Alle haben dieselben vollen Topic-Rechte. Jeder Client benötigt außerdem eine eigene Client-ID.
+
+In der Benutzerliste bedeutet **Zugang aktiviert** nur, dass die Anmeldung erlaubt ist. Daneben zeigt die Live-Spalte grün **Verbunden**, neutral **Nicht verbunden** oder gelb **Status unbekannt**. Bei mehreren Clients am gleichen Benutzer stehen dort die Anzahl und bis zu fünf Client-IDs mit Quell-IP. Bei unvollständiger Zuordnung wird eine bekannte Mindestanzahl ausgewiesen. Die Anzeige liest ausschließlich Verbindungsprotokolle der aktuellen Broker-Instanz und gleicht sie mit aktuell bestehenden IPv4-TCP-Verbindungen am konfigurierten Listener ab. Alte Protokolleinträge alleine erzeugen keinen Online-Status. Fehlende/rotierte Protokolle oder fehlender Diagnosezugriff führen zu „unbekannt“, wenn der Zustand nicht belegt ist. `iproute2` wird dafür mit installiert.
+
+Das Status-Polling setzt offene Formularentwürfe nicht zurück, sendet keine MQTT-Nachrichten und startet keine Dienste neu. Eine unterbrochene Webverbindung ersetzt alte Online-Anzeigen durch „unbekannt“. Die Tabelle betrifft am Pi angemeldete Benutzer; ausgehende Zielzugänge werden getrennt unter MQTT-Ziele verwaltet.
 
 In jeder Zigbee2MQTT-Instanz einen **anderen `base_topic`** verwenden, damit Geräte- und Steuerpfade nicht kollidieren, z. B. `zigbee_garage`, `zigbee_og`, `zigbee_keller`, `zigbee_garten`. Brokeradresse, Port und den jeweiligen Benutzer in den Clients eintragen. Direkt am Pi angemeldete MQTT-Clients abonnieren ihre Topics selbst.
 
@@ -119,6 +124,7 @@ python3 -m unittest discover -s tests -v
 bash -n install.sh
 bash -n uninstall.sh
 node --check distributor/static/app.js
+node --test tests/frontend.test.cjs
 python3 scripts/package.py
 ```
 
