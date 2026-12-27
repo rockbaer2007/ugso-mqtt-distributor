@@ -85,6 +85,9 @@ class TargetIntegrationTests(unittest.TestCase):
                 publish(0, 'zigbee2mqtt/bridge/state', 'online')
                 publish(0, 'zigbee2mqtt/Fixture', '{"power":42}')
                 publish(0, 'homeassistant/sensor/fixture/config', '{"name":"fixture"}')
+                # Reproduce a retained replay faster than a constrained target can ACK.
+                for number in range(120):
+                    publish(0, f'zigbee2mqtt/bulk/{number}', str(number))
                 for index in (1, 2):
                     publish(index, 'zigbee2mqtt/bridge/state', 'offline')
                     publish(index, 'zigbee2mqtt/Fixture/set', 'stale-command')
@@ -97,6 +100,8 @@ class TargetIntegrationTests(unittest.TestCase):
                               'local_host': '127.0.0.1', 'local_port': ports[0], 'local_user': 'fixture', 'local_password': 'disposable-password'}
                     configs.append(config)
                     target = Target(str(index) * 24, config)
+                    target.remote.max_inflight_messages_set(1)
+                    target.remote.max_queued_messages_set(2)
                     target.start()
                     targets.append(target)
                 wait(lambda: all(t.local_online and t.remote_online for t in targets), 'Workers did not connect')
@@ -106,6 +111,8 @@ class TargetIntegrationTests(unittest.TestCase):
                 self.assertEqual(latest(0, 'zigbee2mqtt/bridge/state'), b'online')
                 self.assertIsNone(latest(0, 'zigbee2mqtt/Fixture/set'))
                 self.assertIsNone(latest(0, 'homeassistant/sensor/foreign/config'))
+                wait(lambda: all(all(latest(i, f'zigbee2mqtt/bulk/{n}') == str(n).encode() for n in range(120)) for i in (1, 2)),
+                     'Retained burst was lost at a full outgoing queue')
                 for index in (1, 2):
                     publish(index, f'zigbee2mqtt/Room/Fixture{index}/set', 'synthetic-only', retain=False)
                 wait(lambda: all(latest(0, f'zigbee2mqtt/Room/Fixture{i}/set') == b'synthetic-only' for i in (1, 2)), 'Command return path missing')
