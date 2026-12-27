@@ -154,6 +154,14 @@ python3 scripts/package.py
 
 Die Python-Tests benötigen Flask und Paho MQTT. Die zusätzlichen echten Broker-Tests laufen nur auf Linux mit den vier Mosquitto-Werkzeugen und verwenden ausschließlich Loopback, temporäre Dateien und eigene Testprozesse. Sie ändern keine bestehenden Dienste und keine echten Zugangsdaten. Siehe [Prüfbericht](docs/TESTBERICHT.md) und [Linux-Prüfungen auf GitHub](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions).
 
+## Beispiel: Zigbee2MQTT-JSON in ioBroker
+
+Das [Keller-Skript 1.1.2](examples/zigbee2mqtt-keller/) zerlegt empfangene Zigbee2MQTT-JSON-Nachrichten in gemeinsame Ist-/Befehlsdatenpunkte. Es verwendet den ioBroker-Adapter `mqtt.0`, originale MQTT-Topics und Zigbee2MQTT-`exposes` für Bool-Schalter, Rollen, Einheiten und erlaubte Schreibwerte. Start und Empfang senden keine Gerätebefehle; nur neue ausdrückliche Schreibzugriffe mit `ack=false` können den MQTT-Rückweg nutzen.
+
+Vor der Nutzung bestehendes Skript und Einstellungen sichern, CONFIG prüfen und zunächst `MODE: 'preview'` sowie `ENABLE_COMMANDS: false` verwenden. Der unveränderte Beispielstand enthält die bisherigen Betriebswerte `apply` / `true`; nicht ungeprüft starten. Der Installer installiert oder startet das Beispiel nicht in ioBroker.
+
+[Anleitung DE](examples/zigbee2mqtt-keller/README.md) · [EN](examples/zigbee2mqtt-keller/README.en.md) · [FR](examples/zigbee2mqtt-keller/README.fr.md) · [Dokumentation auf Domain 1](https://opensource.ugso-software.de/projects/mqtt-distributor/) · [Domain 2](https://ugso-opensource.net/projects/mqtt-distributor/)
+
 ## Technische Referenzen
 
 - [Mosquitto-Konfiguration](https://mosquitto.org/man/mosquitto-conf-5.html)

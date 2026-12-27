@@ -17,6 +17,8 @@ jobs:
           bash -n uninstall.sh
           node --check distributor/static/app.js
           node --test tests/frontend.test.cjs
+          node --check examples/zigbee2mqtt-keller/zigbee2mqtt-keller-json.js
+          node --test examples/zigbee2mqtt-keller/test.cjs
           /usr/bin/python3 -m compileall -q distributor tests scripts
           /usr/bin/python3 scripts/package.py
           git diff --check
