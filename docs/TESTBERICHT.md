@@ -1,5 +1,17 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.3 – unveränderte Zeitstempel im Broker-Protokoll
+
+27.12.2026: 56 Python-Tests und ein Node-Oberflächentest unter Linux erfolgreich. [Linux-Prüfung](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52102304008).
+
+- Ursache für „Status unbekannt“ bei angemeldeten Clients: Der Mosquitto-Zeitstempel bleibt in `journalctl` innerhalb des Felds `MESSAGE` erhalten. Der Parser erwartete den Meldungstext am Zeilenanfang.
+- Der Parser entfernt jetzt ausschließlich einen führenden numerischen Zeitstempel und akzeptiert weiterhin Meldungen ohne Präfix. Neue Tests prüfen unveränderte Anmeldezeilen sowie neue TCP-Verbindungen vor der Authentifizierung.
+- Der echte Linux-Verbindungstest entfernt den Zeitstempel nicht mehr vorab. Er prüft wieder zwei Clients mit demselben Benutzer, MQTT 5 und MQTT 3.1.1 sowie Rückgang auf null nach dem Trennen – diesmal mit unveränderten Brokerzeilen.
+- Passwortdatei wird mit dem UID/GID des Mosquitto-Dienstbenutzers geschrieben. Test bestätigt Eigentümerschaftszuweisung, unveränderte Hashes und unveränderte Benutzerverwaltung. Rootgeschützte Einstellungs-/Benutzerdateien behalten ihre bisherige Behandlung.
+- Keine Änderung von Topic-Regeln, Zielverbindungen oder Zugangsdaten. Die Installation und Live-Anzeige auf dem konkreten Pi sind nach dem Update zu bestätigen.
+
+Der bisherige 0.1.2-Linuxtest hatte den Zeitstempel in seiner Journal-Testaufbereitung entfernt. Deshalb deckte er das reale Journalformat nicht vollständig ab; diese Lücke ist mit 0.1.3 geschlossen. Private Verbindungsdaten wurden nicht in den öffentlichen Bericht übernommen.
+
 ## Version 0.1.2 – verbundene Benutzer
 
 27.12.2026: 53 erfolgreiche Python-Tests und ein erfolgreicher Node-Oberflächentest unter Linux. [Linux-Prüfung](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52101722924).
