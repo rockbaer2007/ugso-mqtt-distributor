@@ -7,15 +7,16 @@ const path = require('node:path');
 test('live status updates preserve form drafts and replace stale online status after errors', async () => {
   const all = [];
   class Element {
-    constructor(id) { this.id = id; this.value = ''; this.dataset = {}; this.children = []; this.textContent = ''; this.classList = {toggle() {}}; all.push(this); }
+    constructor(id) { this.id = id; this.value = ''; this.dataset = {}; this.children = []; this.handlers = {}; this.textContent = ''; this.classList = {toggle() {}}; all.push(this); }
     append(...children) { this.children.push(...children); }
     replaceChildren() { this.children = []; }
-    addEventListener() {}
+    addEventListener(event, handler) { this.handlers[event] = handler; }
   }
   const elements = new Map();
   const html = fs.readFileSync(path.join(__dirname, '../distributor/templates/index.html'), 'utf8');
   for (const match of html.matchAll(/\bid="([^"]+)"/g)) elements.set(match[1], new Element(match[1]));
   let failing = false;
+  const posts = [];
   const response = {
     csrf: 'token', active: true,
     settings: {name: 'Saved name', bind: '192.168.10.8', network: '192.168.10.0/24', mqtt_port: 1883, web_port: 8080},
@@ -36,7 +37,14 @@ test('live status updates preserve form drafts and replace stale online status a
         : selector === '[data-bridge-id]' ? all.filter(x => x.dataset.bridgeId)
         : selector === '[data-discovery-id]' ? all.filter(x => x.dataset.discoveryId) : []
     },
-    fetch: async () => { if (failing) throw new Error('offline'); return {ok: true, json: async () => JSON.parse(JSON.stringify(response))}; },
+    fetch: async (url, options) => {
+      if (failing) throw new Error('offline');
+      const message = options?.body ? JSON.parse(options.body) : null;
+      if (message) posts.push(message);
+      if (message?.action === 'import_preview') return {ok: true, json: async () => ({token: 'checked-token', message: 'Preview only',
+        preview: {users: {added: ['new'], changed: []}, bridges: {added: [], changed: []}, discovery: {added: 0, changed: 0}, settings: ['<img src=x>'], broker_restart: false}})};
+      return {ok: true, json: async () => JSON.parse(JSON.stringify(response))};
+    },
     setInterval() {}, setTimeout() {}, URL, location: {hostname: '192.168.10.8'}, confirm: () => false
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../distributor/static/app.js'), 'utf8'), context);
@@ -62,6 +70,18 @@ test('live status updates preserve form drafts and replace stale online status a
   assert.equal(elements.get('bridge-host').value, '192.168.10.197');
   assert.equal(elements.get('value-name').value, 'Unsaved discovery draft');
   assert.match(all.find(x => x.dataset.discoveryId === 'test-value').textContent, /43 · Discovery gesendet/);
+  elements.get('import-file').files = [{size: 50, text: async () => '{"fixture":"export"}'}];
+  await elements.get('import-check').handlers.click();
+  assert.equal(elements.get('import-preview').hidden, false);
+  assert.match(elements.get('import-summary').textContent, /1 neu/);
+  assert.match(elements.get('import-summary').textContent, /<img src=x>/); // Preview names stay text.
+  assert.deepEqual(posts.map(p => p.action), ['import_preview']);
+  elements.get('import-apply').handlers.click(); // Confirmation cancelled.
+  assert.deepEqual(posts.map(p => p.action), ['import_preview']);
+  elements.get('import-file').handlers.change();
+  assert.equal(elements.get('import-preview').hidden, true);
+  elements.get('import-apply').handlers.click();
+  assert.deepEqual(posts.map(p => p.action), ['import_preview']);
   failing = true;
   await context.pollConnections();
   assert.equal(badge.dataset.status, 'unknown');

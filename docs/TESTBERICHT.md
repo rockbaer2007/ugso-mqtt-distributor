@@ -2,7 +2,7 @@
 
 ## Version 0.1.6 – getrennte Zieldienste und Einstellungsübertragung
 
-Lokale Prüfung: 88 Python-Prüfungen unter Windows erfolgreich; sechs Linux-Prüfungen werden dort übersprungen. Der Node-Oberflächentest ist erfolgreich. Die Linux-CI prüft zusätzlich echte MQTT-5-/3.1.1-Verbindungen und die gezielte Trennung an isolierten Loopback-Brokern.
+Lokale Prüfung: 88 Python-Prüfungen unter Windows erfolgreich; sechs Linux-Prüfungen werden dort übersprungen. Der Node-Oberflächentest ist erfolgreich. Die [Linux-CI](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52138854101) ist ebenfalls erfolgreich: 93 Prüfungen unter dem normalen CI-Benutzer und der zusätzliche root-Test zur gezielten Socket-Trennung. Echte MQTT-5-/3.1.1-Verbindungen und die Trennung wurden ausschließlich an isolierten Loopback-Brokern geprüft.
 
 - Ein unveränderter Export kann ohne Broker-Neustart, Passwort-Nachladen, Client-Trennung oder Zielneustart importiert werden. IDs, Passwort-Hashes und vorhandene lokale Messwerte bleiben erhalten.
 - Import-Vorschau schreibt keine Einstellungen. Übernahme erfordert einen zur geprüften Datei und zum aktuellen Konfigurationsstand passenden Token; geänderte Einstellungen erfordern eine neue Vorschau. Zusätzliche vorhandene Einträge bleiben erhalten.
