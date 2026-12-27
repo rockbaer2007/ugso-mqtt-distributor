@@ -33,8 +33,9 @@ def run(args):
 
 
 class Controller:
-    def __init__(self, base=BASE, backup=Path('/var/backups/ugso-mqtt-distributor'), gid=None):
+    def __init__(self, base=BASE, backup=Path('/var/backups/ugso-mqtt-distributor'), gid=None, uid=None):
         self.base, self.backup_dir, self.gid = Path(base), Path(backup), gid
+        self.uid = uid
         self.lock = threading.Lock()
         self.web_restart_pending = False
         self.monitor = ConnectionMonitor()
@@ -81,7 +82,7 @@ class Controller:
         atomic(self.base / 'users.json', json.dumps(users, indent=2) + '\n')
         atomic(self.base / 'bridges.json', json.dumps(bridges, ensure_ascii=False, indent=2) + '\n')
         lines = [f'{username(name)}:{entry["hash"]}\n' for name, entry in sorted(users.items()) if entry['enabled']]
-        atomic(self.base / 'passwords', ''.join(lines), 0o640, self.gid)
+        atomic(self.base / 'passwords', ''.join(lines), 0o640, self.gid, uid=self.uid)
         atomic(self.base / 'mosquitto.conf', config, 0o640, self.gid)
 
     def port_available(self, address, port):
@@ -238,7 +239,7 @@ def main():
     web_uid = pwd.getpwnam('ugso-mqtt').pw_uid
     web_gid = grp.getgrnam('ugso-mqtt').gr_gid
     broker_gid = grp.getgrnam('mosquitto').gr_gid
-    manager = Controller(gid=broker_gid)
+    manager = Controller(gid=broker_gid, uid=pwd.getpwnam('mosquitto').pw_uid)
 
     class Handler(socketserver.StreamRequestHandler):
         def handle(self):

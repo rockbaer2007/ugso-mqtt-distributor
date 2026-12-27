@@ -132,6 +132,16 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.manager.users(), others)
         self.assertEqual((self.manager.base / 'passwords').read_text(), 'iobroker:$7$other\n')
 
+    def test_password_file_owner_is_mosquitto_but_user_registry_stays_root_private(self):
+        self.manager.gid, self.manager.uid = 188, 189
+        with patch('distributor.config.os.chown', create=True) as ownership:
+            self.manager.write(SETTINGS, self.users)
+        calls = [call.args[1:] for call in ownership.call_args_list]
+        self.assertIn((189, 188), calls)
+        self.assertIn((0, 188), calls)
+        self.assertEqual((self.manager.base / 'passwords').read_text(), 'ha:$7$oldhash\n')
+        self.assertEqual(self.manager.users(), self.users)
+
 
 class WebTests(unittest.TestCase):
     def setUp(self):

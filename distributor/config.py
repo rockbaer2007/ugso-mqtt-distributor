@@ -97,13 +97,13 @@ def password(value):
     return value
 
 
-def atomic(path, content, mode=0o600, gid=None):
+def atomic(path, content, mode=0o600, gid=None, uid=None):
     path = Path(path)
     fd, temp = tempfile.mkstemp(prefix='.pending-', dir=path.parent)
     try:
         os.chmod(temp, mode)
-        if gid is not None:
-            os.chown(temp, 0, gid)
+        if gid is not None or uid is not None:
+            os.chown(temp, 0 if uid is None else uid, -1 if gid is None else gid)
         with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
             stream.write(content)
             stream.flush()
