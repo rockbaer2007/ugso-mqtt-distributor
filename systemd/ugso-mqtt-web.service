@@ -1,0 +1,23 @@
+[Unit]
+Description=UGSo MQTT Distributor - LAN Web Administration
+After=network-online.target ugso-mqtt-controller.service
+Wants=network-online.target ugso-mqtt-controller.service
+
+[Service]
+Type=simple
+User=ugso-mqtt
+Group=ugso-mqtt
+WorkingDirectory=/opt/ugso-mqtt-distributor/current
+ExecStart=/usr/bin/python3 -m distributor.web
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ugso-mqtt-distributor/web
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

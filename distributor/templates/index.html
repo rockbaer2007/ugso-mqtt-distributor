@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UGSo MQTT Verteiler</title><link rel="stylesheet" href="/static/app.css"><script defer src="/static/app.js"></script></head>
+<body><main>
+<header><div><p class="eyebrow">UGSo · Raspberry Pi</p><h1>MQTT Verteiler</h1></div><button id="refresh">Neu laden</button></header>
+<p id="status" role="status" aria-live="polite">Verbindung wird hergestellt …</p>
+<section class="summary"><div><span class="dot" id="dot"></span><strong id="broker">Broker wird geprüft</strong></div><p id="address"></p></section>
+<div class="columns"><section><h2>Servereinstellungen</h2>
+<form id="settings-form"><label>Servername<input id="server-name" maxlength="80" required></label>
+<div class="row"><label>MQTT-Port<input id="mqtt-port" type="number" min="1024" max="65535" required></label><label>Web-Port<input id="web-port" type="number" min="1024" max="65535" required></label></div>
+<p id="network" class="muted"></p><p class="muted">MQTT über TCP im internen Netz. Eine andere Portnummer aktiviert keine TLS-Verschlüsselung.</p>
+<button type="submit">Einstellungen speichern</button></form></section>
+<section><h2>MQTT-Zugang anlegen / ändern</h2>
+<form id="user-form"><label>Benutzername<input id="username" maxlength="64" pattern="[A-Za-z0-9._\-]+" autocomplete="off" required></label>
+<label>Neues Passwort<input id="password" type="password" minlength="8" maxlength="256" autocomplete="new-password" placeholder="Bei bestehendem Benutzer leer lassen, um es zu erhalten"></label>
+<label class="check"><input id="enabled" type="checkbox" checked> Zugang aktiviert</label>
+<p class="muted">Jeder aktivierte Zugang darf alle normalen Topics lesen und schreiben.</p><button type="submit">Zugang speichern</button></form></section></div>
+<section><h2>Benutzer</h2><p class="muted">Änderungen an Ports oder Zugängen starten den eigenen MQTT-Broker neu. Verbundene Clients müssen sich danach erneut anmelden.</p><div id="users"></div></section>
+<section><h2>Sicherung und Zugriff</h2><p>Vor jeder Änderung wird automatisch eine Konfigurationssicherung auf dem Pi erstellt. Passwörter werden nicht angezeigt.</p><p class="muted">Diese Verwaltung hat wie gewünscht keine Anmeldung. Alle Geräte im freigegebenen internen Netz können Einstellungen ändern. Aufruf über die feste IP-Adresse des Pi; keine Portfreigabe ins Internet einrichten.</p><button id="backup">Konfiguration sichern</button></section>
+<footer>Version 0.1.0 · Mosquitto · MQTT 3.1.1 / 5 · Linux / Raspberry Pi 4</footer>
+</main></body></html>
