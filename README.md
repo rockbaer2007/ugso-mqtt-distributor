@@ -1,8 +1,8 @@
-# UGSo MQTT Verteiler 0.1.0
+# UGSo MQTT Verteiler 0.1.1
 
-Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen, Home Assistant und ioBroker verbinden sich mit demselben Broker. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über ihre jeweiligen MQTT-Topics.
+Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
-**Vorbereiteter Erststand. Lokal geprüft; Installation und echter Brokerbetrieb auf dem Raspberry Pi sind noch nicht abgenommen.** Bestehende Geräte und HA-Installationen wurden nicht verändert.
+**Installation und ausgehende Verbindungen auf dem konkreten Raspberry Pi sind noch nicht durch uns abgenommen.** Die automatischen Prüfungen verwenden eigene Testdaten; bestehende Geräte und HA-Installationen wurden nicht verändert.
 
 ## Enthalten
 
@@ -14,10 +14,13 @@ Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und 
 - Webverwaltung ohne Anmeldung, gebunden an eine feste private IPv4-Adresse und ein freigegebenes internes IPv4-Netz.
 - Automatische Konfigurationssicherung vor Änderungen; Rücknahme bei fehlgeschlagenem Broker-Neustart.
 - Drei eigene systemd-Dienste, getrennt von einer eventuell vorhandenen Mosquitto-Installation.
+- Bis zu 20 ausgehende MQTT-Zielverbindungen mit eigener IP, Port, Benutzer und Passwort; mindestens vier Ziele unabhängig konfigurierbar.
+- MQTT 3.1.1 oder MQTT 5 je Ausgang auswählbar. Der zentrale Broker unterstützt beide Protokolle unabhängig davon.
+- Daten-Topics je Ausgang und separate Auswahl „HA-Discovery weiterleiten“; Vorlage ioBroker schaltet Discovery standardmäßig aus.
 
 ## Pi vorbereiten
 
-Empfohlen: Raspberry Pi OS Lite 64 Bit, aktueller Debian-Stand mit systemd, LAN-Verbindung und feste DHCP-Zuordnung für den Pi. Der Installer verwendet die vom Betriebssystem gepflegten Pakete `mosquitto`, `mosquitto-clients`, `python3-flask` und `python3-waitress`. apt benötigt Internetzugriff. Es werden keine Home-Assistant-Zugangsdaten benötigt.
+Empfohlen: Raspberry Pi OS Lite 64 Bit, aktueller Debian-Stand mit systemd, LAN-Verbindung und feste DHCP-Zuordnung für den Pi. Der Installer verwendet die vom Betriebssystem gepflegten Pakete `mosquitto`, `mosquitto-clients`, `python3-flask` und `python3-waitress`. apt benötigt Internetzugriff. Für Zielverbindungen werden MQTT-Broker-Zugangsdaten benötigt, keine HA-API-Tokens. Bei belegter dpkg-Sperre wartet die Paketinstallation bis zu fünf Minuten; Sperrdateien nicht löschen.
 
 Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durch seine tatsächliche Adresse ersetzt werden. Das Netz muss zur Adresse passen. HTTP wird ausschließlich mit der numerischen IP-Adresse geöffnet; Hostnamen und Reverse-Proxys sind in diesem Erststand nicht vorgesehen.
 
@@ -26,8 +29,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.0/ugso-mqtt-distributor-0.1.0.tar.gz
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.0/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.1/ugso-mqtt-distributor-0.1.1.tar.gz
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.1/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -36,8 +39,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.0.tar.gz
-cd ugso-mqtt-distributor-0.1.0
+tar -xzf ugso-mqtt-distributor-0.1.1.tar.gz
+cd ugso-mqtt-distributor-0.1.1
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 
@@ -57,23 +60,47 @@ Der Webdienst prüft die tatsächliche Absender-IP, den HTTP-Host, Origin und Si
 
 Für jeden Dienst einen eigenen Benutzer anlegen, beispielsweise `zigbee_garage`, `zigbee_og`, `ha`, `iobroker`. Alle haben dieselben vollen Topic-Rechte. Jeder Client benötigt außerdem eine eigene Client-ID.
 
-In jeder Zigbee2MQTT-Instanz einen **anderen `base_topic`** verwenden, damit Geräte- und Steuerpfade nicht kollidieren, z. B. `zigbee_garage`, `zigbee_og`, `zigbee_keller`, `zigbee_garten`. Brokeradresse, Port und den jeweiligen Benutzer in den Clients eintragen. An der zentralen Verwaltung müssen keine Zielclients oder Weiterleitungsregeln angelegt werden: MQTT-Clients abonnieren ihre Topics selbst.
+In jeder Zigbee2MQTT-Instanz einen **anderen `base_topic`** verwenden, damit Geräte- und Steuerpfade nicht kollidieren, z. B. `zigbee_garage`, `zigbee_og`, `zigbee_keller`, `zigbee_garten`. Brokeradresse, Port und den jeweiligen Benutzer in den Clients eintragen. Direkt am Pi angemeldete MQTT-Clients abonnieren ihre Topics selbst.
 
 Home Assistant und ioBroker an denselben Broker anschließen. Das bedeutet noch keine automatische Geräteerstellung: Discovery und die jeweilige Zigbee2MQTT-/MQTT-Integration müssen im Zielsystem passend eingerichtet sein. Bestehende MQTT-Discovery-Einträge oder Gerätezuordnungen werden vom Installer nicht migriert.
 
+## Ausgehende Clients / MQTT-Ziele
+
+Unter **Ausgänge / MQTT-Ziele → Weiteres MQTT-Ziel anlegen** bis zu 20 Ziele einrichten, z. B. vier getrennte HA-/ioBroker-Systeme. Pro Ziel eigene private IPv4-Adresse, Brokerport, MQTT-Protokoll und Zugangsdaten eintragen. Am Ziel muss ein MQTT-Broker laufen: Bei HA ist dies beispielsweise Mosquitto. Ein HA-HTTP-Port oder ein ioBroker-Adapter im MQTT-Client-Modus kann keine eingehenden MQTT-Verbindungen annehmen.
+
+Unter **Daten-Topics** alle benötigten Bereiche eintragen, jeweils eine Zeile, beispielsweise:
+
+```text
+zigbee_garage/#
+zigbee_og/#
+zigbee_keller/#
+zigbee_garten/#
+tele/#
+stat/#
+cmnd/#
+```
+
+Diese Bereiche werden mit QoS 1 in beide Richtungen weitergeleitet, einschließlich Steuerbefehlen innerhalb dieser Bereiche. Weitere oder neu angelegte Basis-Topics müssen ergänzt werden. Die voreingestellte Zeile `zigbee2mqtt/#` passt nur zu einer Instanz mit genau diesem Basis-Topic.
+
+**HA-Discovery weiterleiten** ergänzt den vollständigen Discovery-Bereich (Standard `homeassistant/#`). Für ioBroker ausschalten, wenn nicht benötigt. Bei ausgeschalteter Discovery werden Filter wie `#`, `+/#` oder andere Filter, die Discovery einschließen würden, abgewiesen. Soll mit Discovery alles weitergeleitet werden, ist `#` als Datenfilter möglich. Ohne Discovery müssen explizite Datenbereiche gewählt werden; es gibt keinen stillschweigenden „alles außer Discovery“-Filter. Bereits an einem Ziel gespeicherte Discovery-Nachrichten werden nicht gelöscht.
+
+Mosquitto-Zielbroker werden empfohlen. Keine zusätzliche Gegenbrücke oder weitere Schleifen zwischen denselben Brokern anlegen. Doppelte Zieladresse/Port und eine Verbindung zum eigenen Verteiler-Endpunkt werden abgewiesen. Jeder Ausgang bekommt eine dauerhafte eigene Client-ID. MQTT 5 muss am gewählten Ziel unterstützt werden; die Auswahl ändert nicht automatisch dessen Protokollunterstützung.
+
+„Verbindung aktiviert“ bedeutet eingerichtet und eingeschaltet, keine bestätigte erfolgreiche Anmeldung. Den echten Zustand im Zielbroker, im lokalen Dienstprotokoll oder per MQTT am Topic `ugso/distributor/bridges/<Ziel-ID>/state` prüfen (`1` verbunden, `0` getrennt). Das Vorhandensein eines MQTT-Brokers und die Anmeldung an jedem konkreten Ziel sind gesondert zu prüfen.
+
 ## Sicherungen und Updates
 
-- `/etc/ugso-mqtt-distributor/`: Einstellungen, Benutzer-Hashes und Brokerkonfiguration.
+- `/etc/ugso-mqtt-distributor/`: Einstellungen, lokale Benutzer-Hashes, ausgehende Zielzugänge und Brokerkonfiguration.
 - `/var/lib/ugso-mqtt-distributor/broker/`: Mosquitto-Persistenz.
 - `/var/lib/ugso-mqtt-distributor/web/`: lokaler Sitzungsschlüssel.
 - `/var/backups/ugso-mqtt-distributor/`: rootgeschützte Sicherungen. Keine automatische Löschung.
 - `/opt/ugso-mqtt-distributor/releases/`: Programmstände; `current` verweist auf den verwendeten Stand.
 
-Automatische Web-Sicherungen enthalten die vier Konfigurationsdateien, einschließlich Passwort-Hashes, **keine vollständige Datensicherung**. Für ein vollständiges Pi-Backup zusätzlich die Persistenz und den Programmstand sichern, vorzugsweise mit gestopptem Broker oder einem konsistenten Datenträgerabbild. Sicherungsarchive vertraulich behandeln. Mosquitto speichert periodisch und bei geordnetem Beenden; nach Stromausfall können noch nicht gespeicherte Änderungen fehlen.
+Automatische Web-Sicherungen enthalten die fünf Konfigurationsdateien, einschließlich Passwort-Hashes und ausgehender MQTT-Zugangsdaten, **keine vollständige Datensicherung**. Ausgehende Passwörter müssen zur Anmeldung wieder verwendbar vorliegen und stehen deshalb in den rootgeschützten Zielkonfigurationen sowie der für Mosquitto lesbaren Konfiguration. Die Status-API gibt sie nicht zurück. Ein leeres Passwortfeld erhält das gespeicherte Passwort nur bei unveränderter Ziel-IP, Port und Benutzer; bei Änderungen dieser Angaben muss es erneut eingegeben werden. Für ein vollständiges Pi-Backup zusätzlich die Persistenz und den Programmstand sichern, vorzugsweise mit gestopptem Broker oder einem konsistenten Datenträgerabbild. Sicherungsarchive vertraulich behandeln. Mosquitto speichert periodisch und bei geordnetem Beenden; nach Stromausfall können noch nicht gespeicherte Änderungen fehlen.
 
 Für ein Update das neue Archiv separat entpacken und `sudo bash install.sh` ausführen. Bestehende Einstellungen und Passwörter bleiben erhalten; erneut übergebene Erstinstallationsparameter überschreiben sie nicht. Vorhandene App und Konfiguration werden vorher archiviert. Bei fehlgeschlagenem Dienststart wird, soweit vorhanden, der vorherige Programmverweis mit seinen Dienstdateien zurückgestellt. Schlägt auch dies fehl, sind die Sicherungen lokal wiederherzustellen. Unterbrochene Dateisystemschreibvorgänge nach einem Stromausfall erfordern gegebenenfalls ebenfalls manuelle Wiederherstellung.
 
-Port- und Benutzeränderungen starten nur den eigenen Broker neu, damit alte Verbindungen wirklich getrennt werden. Clients müssen automatische Wiederverbindung unterstützen. Beim Ändern des Web-Ports öffnet die Oberfläche nach wenigen Sekunden die neue Adresse.
+Port-, Benutzer- und Zieländerungen starten nur den eigenen Broker neu, damit alte Verbindungen wirklich getrennt werden. Clients müssen automatische Wiederverbindung unterstützen. Beim Ändern des Web-Ports öffnet die Oberfläche nach wenigen Sekunden die neue Adresse.
 
 ## Status und Abschalten
 
@@ -95,7 +122,7 @@ node --check distributor/static/app.js
 python3 scripts/package.py
 ```
 
-Die Python-Tests benötigen Flask. Der zusätzliche echte Broker-Test läuft nur auf Linux mit den vier Mosquitto-Werkzeugen und verwendet ausschließlich Loopback, temporäre Dateien und eigene Testprozesse. Er ändert keine Dienste und keine echten Zugangsdaten. Siehe [Prüfbericht](docs/TESTBERICHT.md).
+Die Python-Tests benötigen Flask. Die zusätzlichen echten Broker-Tests laufen nur auf Linux mit den vier Mosquitto-Werkzeugen und verwenden ausschließlich Loopback, temporäre Dateien und eigene Testprozesse. Sie ändern keine bestehenden Dienste und keine echten Zugangsdaten. Siehe [Prüfbericht](docs/TESTBERICHT.md) und [Linux-Prüfungen auf GitHub](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions).
 
 ## Technische Referenzen
 
