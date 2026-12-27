@@ -1,4 +1,4 @@
-# UGSo MQTT Verteiler 0.1.3
+# UGSo MQTT Verteiler 0.1.4
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
@@ -18,6 +18,7 @@ Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und 
 - MQTT 3.1.1 oder MQTT 5 je Ausgang auswählbar. Der zentrale Broker unterstützt beide Protokolle unabhängig davon.
 - Daten-Topics je Ausgang und separate Auswahl „HA-Discovery weiterleiten“; Vorlage ioBroker schaltet Discovery standardmäßig aus.
 - Live-Anzeige je lokalem MQTT-Benutzer: verbunden / nicht verbunden / unbekannt, Anzahl der Clients, Client-IDs und Quell-IP. Automatische Aktualisierung etwa alle fünf Sekunden.
+- Live-Anzeige auch für ausgehende Zielverbindungen, anhand der eigenen MQTT-Brückenmeldung; erfolgreicher MQTT-Verbindungsaufbau und bloß aktivierte Konfiguration bleiben getrennt.
 
 ## Pi vorbereiten
 
@@ -30,8 +31,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.3/ugso-mqtt-distributor-0.1.3.tar.gz
-wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.3/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.4/ugso-mqtt-distributor-0.1.4.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.4/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -40,8 +41,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.3.tar.gz
-cd ugso-mqtt-distributor-0.1.3
+tar -xzf ugso-mqtt-distributor-0.1.4.tar.gz
+cd ugso-mqtt-distributor-0.1.4
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 
@@ -89,11 +90,15 @@ cmnd/#
 
 Diese Bereiche werden mit QoS 1 in beide Richtungen weitergeleitet, einschließlich Steuerbefehlen innerhalb dieser Bereiche. Weitere oder neu angelegte Basis-Topics müssen ergänzt werden. Die voreingestellte Zeile `zigbee2mqtt/#` passt nur zu einer Instanz mit genau diesem Basis-Topic.
 
+**Ein Topicfilter erzeugt keine Nachrichten und keinen neuen Pfad.** Er benennt auch keine bestehenden Topics um. `zigbee2mqtt100/verteiler/#` passt beispielsweise auf ein tatsächlich gesendetes Topic `zigbee2mqtt100/verteiler/zaehlerstand`. Das gesendete Topic enthält selbst kein `#`. Für alle Nachrichten unter der Basis `zigbee2mqtt100` wäre der Filter `zigbee2mqtt100/#` passend. Topic-Namen sind groß-/kleinschreibungssensitiv; im MQTT Explorer wird ein Pfad erst durch empfangene Nachrichten sichtbar. Eine bestätigte Zielverbindung allein belegt noch keine zu diesem Filter passende Nachricht.
+
 **HA-Discovery weiterleiten** ergänzt den vollständigen Discovery-Bereich (Standard `homeassistant/#`). Für ioBroker ausschalten, wenn nicht benötigt. Bei ausgeschalteter Discovery werden Filter wie `#`, `+/#` oder andere Filter, die Discovery einschließen würden, abgewiesen. Soll mit Discovery alles weitergeleitet werden, ist `#` als Datenfilter möglich. Ohne Discovery müssen explizite Datenbereiche gewählt werden; es gibt keinen stillschweigenden „alles außer Discovery“-Filter. Bereits an einem Ziel gespeicherte Discovery-Nachrichten werden nicht gelöscht.
 
 Mosquitto-Zielbroker werden empfohlen. Keine zusätzliche Gegenbrücke oder weitere Schleifen zwischen denselben Brokern anlegen. Doppelte Zieladresse/Port und eine Verbindung zum eigenen Verteiler-Endpunkt werden abgewiesen. Jeder Ausgang bekommt eine dauerhafte eigene Client-ID. MQTT 5 muss am gewählten Ziel unterstützt werden; die Auswahl ändert nicht automatisch dessen Protokollunterstützung.
 
-„Verbindung aktiviert“ bedeutet eingerichtet und eingeschaltet, keine bestätigte erfolgreiche Anmeldung. Den echten Zustand im Zielbroker, im lokalen Dienstprotokoll oder per MQTT am Topic `ugso/distributor/bridges/<Ziel-ID>/state` prüfen (`1` verbunden, `0` getrennt). Das Vorhandensein eines MQTT-Brokers und die Anmeldung an jedem konkreten Ziel sind gesondert zu prüfen.
+„Verbindung aktiviert“ bedeutet eingerichtet und eingeschaltet. Seit 0.1.4 zeigt eine zusätzliche Live-Anzeige **Verbunden – MQTT-Anmeldung bestätigt**, **Nicht verbunden**, **Deaktiviert** oder **Status unbekannt**. Sie liest die eigenen Mosquitto-Brückenmeldungen am Topic `ugso/distributor/bridges/<Ziel-ID>/state` (`1` nach erfolgreichem MQTT-Verbindungsaufbau, `0` getrennt). Ein laufender Prozess oder ein offener TCP-Port allein genügt nicht. Bei fehlender Verbindung der lokalen Statusabfrage wird keine alte grüne Anzeige weiterverwendet. Empfang passender Daten und Topic-Auswahl sind zusätzlich zu prüfen.
+
+Hierfür erzeugt der Installer einen eigenen internen Statuszugang. Er wird unabhängig von den sichtbaren Benutzern gespeichert, erscheint nicht in der Benutzerliste und bleibt bei Updates erhalten. Ein dauerhafter lokaler MQTT-Subscriber liest ausschließlich die Brückenmeldungen; er sendet keine Nutzdaten oder Gerätebefehle. Seine Zugangsdaten stehen in rootgeschützten lokalen Dateien, nicht in Prozessargumenten oder der Status-API. Ein bestehender lokaler MQTT-Anmeldezustand wird über die Verbindungsauswertung bestätigt; ohne diesen bleibt die Zielanzeige unbekannt.
 
 ## Sicherungen und Updates
 
@@ -103,7 +108,7 @@ Mosquitto-Zielbroker werden empfohlen. Keine zusätzliche Gegenbrücke oder weit
 - `/var/backups/ugso-mqtt-distributor/`: rootgeschützte Sicherungen. Keine automatische Löschung.
 - `/opt/ugso-mqtt-distributor/releases/`: Programmstände; `current` verweist auf den verwendeten Stand.
 
-Automatische Web-Sicherungen enthalten die fünf Konfigurationsdateien, einschließlich Passwort-Hashes und ausgehender MQTT-Zugangsdaten, **keine vollständige Datensicherung**. Ausgehende Passwörter müssen zur Anmeldung wieder verwendbar vorliegen und stehen deshalb in den rootgeschützten Zielkonfigurationen sowie der für Mosquitto lesbaren Konfiguration. Die Status-API gibt sie nicht zurück. Ein leeres Passwortfeld erhält das gespeicherte Passwort nur bei unveränderter Ziel-IP, Port und Benutzer; bei Änderungen dieser Angaben muss es erneut eingegeben werden. Für ein vollständiges Pi-Backup zusätzlich die Persistenz und den Programmstand sichern, vorzugsweise mit gestopptem Broker oder einem konsistenten Datenträgerabbild. Sicherungsarchive vertraulich behandeln. Mosquitto speichert periodisch und bei geordnetem Beenden; nach Stromausfall können noch nicht gespeicherte Änderungen fehlen.
+Automatische Web-Sicherungen enthalten bis zu sieben Konfigurationsdateien, einschließlich Passwort-Hashes, ausgehender MQTT-Zugangsdaten sowie `status.json` und `status-client/mosquitto_sub` für die interne Anzeige, **keine vollständige Datensicherung**. Ausgehende Passwörter müssen zur Anmeldung wieder verwendbar vorliegen und stehen deshalb in den rootgeschützten Zielkonfigurationen sowie der für Mosquitto lesbaren Konfiguration. Die Status-API gibt sie nicht zurück. Ein leeres Passwortfeld erhält das gespeicherte Passwort nur bei unveränderter Ziel-IP, Port und Benutzer; bei Änderungen dieser Angaben muss es erneut eingegeben werden. Für ein vollständiges Pi-Backup zusätzlich die Persistenz und den Programmstand sichern, vorzugsweise mit gestopptem Broker oder einem konsistenten Datenträgerabbild. Sicherungsarchive vertraulich behandeln. Mosquitto speichert periodisch und bei geordnetem Beenden; nach Stromausfall können noch nicht gespeicherte Änderungen fehlen.
 
 Für ein Update das neue Archiv separat entpacken und `sudo bash install.sh` ausführen. Bestehende Einstellungen und Passwörter bleiben erhalten; erneut übergebene Erstinstallationsparameter überschreiben sie nicht. Vorhandene App und Konfiguration werden vorher archiviert. Bei fehlgeschlagenem Dienststart wird, soweit vorhanden, der vorherige Programmverweis mit seinen Dienstdateien zurückgestellt. Schlägt auch dies fehl, sind die Sicherungen lokal wiederherzustellen. Unterbrochene Dateisystemschreibvorgänge nach einem Stromausfall erfordern gegebenenfalls ebenfalls manuelle Wiederherstellung.
 

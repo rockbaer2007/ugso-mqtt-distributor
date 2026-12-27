@@ -1,5 +1,18 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.4 – Live-Status der MQTT-Ziele
+
+27.12.2026: 65 Python-Tests und ein Node-Oberflächentest unter Linux erfolgreich. [Linux-Prüfung](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52103482463).
+
+- Je Ziel wird die native Mosquitto-Brückenmeldung 1/0 ausgewertet. Das Vorhandensein eines Prozesses oder offener Port reicht nicht.
+- Dauerhafter Status-Subscriber nutzt rootgeschützte Clientkonfiguration und einen eigenen internen Zugang. Bestehende Benutzer-Hashes und Zielkonfigurationen bleiben unverändert. Identität bleibt bei Wiederholung erhalten; Sicherung enthält die nötigen Dateien; Status-Antwort enthält keine internen Passwörter.
+- Fehlende Meldung, fehlender lokaler MQTT-Sitzungsnachweis und beendeter Status-Subscriber ergeben unbekannt statt einer alten grünen Anzeige. Deaktivierte Ziele bleiben deaktiviert.
+- Der echte Drei-Broker-Test prüft zusätzlich den Subscriber mit tatsächlicher Authentifizierung: beide Ziele verbunden; nach Abschalten des zweiten Zielbrokers ändert dessen Meldung den Status zu nicht verbunden. Keine neuen Nutzdaten oder Schaltbefehle durch die Statusanzeige.
+- Node-Test deckt Zielstatus-Wechsel und Status unbekannt nach Verbindungsfehler ab; Formularentwürfe bleiben erhalten.
+- Auf Windows 62 Python-Tests plus Node-Test erfolgreich, drei Linux-Integrationstests übersprungen; unter Linux werden alle 65 ausgeführt.
+
+Anzeige und Topic-Auswahl am tatsächlichen Pi/Ziel bleiben nach dem Update zu bestätigen. Alle automatischen Brokerprüfungen liefen isoliert auf Loopback mit Testdaten. Ein Topicfilter erzeugt keine Nachrichten; ein nicht vorhandener Datenpfad ist durch diese Statusprüfung alleine nicht behoben.
+
 ## Version 0.1.3 – unveränderte Zeitstempel im Broker-Protokoll
 
 27.12.2026: 56 Python-Tests und ein Node-Oberflächentest unter Linux erfolgreich. [Linux-Prüfung](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52102304008).
