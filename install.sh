@@ -55,7 +55,7 @@ if ! dpkg-query -W -f='${Status}' mosquitto 2>/dev/null | grep -q '^install ok i
   fi
 fi
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install --no-upgrade -y mosquitto mosquitto-clients iproute2 python3 python3-flask python3-waitress
+DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install --no-upgrade -y mosquitto mosquitto-clients iproute2 python3 python3-flask python3-waitress python3-paho-mqtt
 if [[ $fresh_mosquitto -eq 1 ]]; then
   systemctl disable mosquitto.service >/dev/null 2>&1 || true
 fi

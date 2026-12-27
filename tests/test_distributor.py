@@ -58,7 +58,7 @@ class ControllerTests(unittest.TestCase):
     def test_backup_contains_only_config_and_no_clear_password(self):
         name = self.manager.backup()
         with tarfile.open(self.manager.backup_dir / name) as archive:
-            self.assertEqual(set(archive.getnames()), {'settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json'})
+            self.assertEqual(set(archive.getnames()), {'settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'discovery.json'})
 
     def test_blank_password_preserves_existing_hash(self):
         with patch.object(self.manager, 'restart_broker'), patch.object(self.manager, 'hash_password') as hashing:

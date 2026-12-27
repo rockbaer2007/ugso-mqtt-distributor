@@ -24,6 +24,7 @@ def main():
         # Installer already archived the old configuration. Preserve every account and target.
         manager.ensure_status_identity()
         manager.write(settings, manager.users(), manager.bridges())
+        manager.discovery.flush()
         print(f"Vorhandene Konfiguration erhalten: http://{settings['bind']}:{settings['web_port']}/")
         return
     if any((BASE / file).exists() for file in ('users.json', 'passwords', 'mosquitto.conf')):
@@ -38,6 +39,7 @@ def main():
     BASE.mkdir(mode=0o755, parents=True, exist_ok=True)
     os.chmod(BASE, 0o755)
     manager.write(settings, {})
+    manager.discovery.flush()
     manager.ensure_status_identity()
     manager.write(settings, {})
     print(f"Konfiguration erstellt: http://{settings['bind']}:{settings['web_port']}/")

@@ -1,8 +1,8 @@
-# UGSo MQTT Verteiler 0.1.4
+# UGSo MQTT Verteiler 0.1.5
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
-**Installation und ausgehende Verbindungen auf dem konkreten Raspberry Pi sind noch nicht durch uns abgenommen.** Die automatischen Prüfungen verwenden eigene Testdaten; bestehende Geräte und HA-Installationen wurden nicht verändert.
+Die automatischen MQTT-Prüfungen verwenden eigene Testdaten auf isolierten Loopback-Brokern. Der aktuelle Stand der zusätzlichen Pi-Prüfung steht im [Prüfbericht](docs/TESTBERICHT.md).
 
 ## Enthalten
 
@@ -19,6 +19,7 @@ Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und 
 - Daten-Topics je Ausgang und separate Auswahl „HA-Discovery weiterleiten“; Vorlage ioBroker schaltet Discovery standardmäßig aus.
 - Live-Anzeige je lokalem MQTT-Benutzer: verbunden / nicht verbunden / unbekannt, Anzahl der Clients, Client-IDs und Quell-IP. Automatische Aktualisierung etwa alle fünf Sekunden.
 - Live-Anzeige auch für ausgehende Zielverbindungen, anhand der eigenen MQTT-Brückenmeldung; erfolgreicher MQTT-Verbindungsaufbau und bloß aktivierte Konfiguration bleiben getrennt.
+- ioBroker als Quelltyp am MQTT-Benutzer; HA-Discovery einzeln für erkannte Werte auswählbar. Sensor, Binärsensor, Schalter und Zahleneingabe mit stabiler eindeutiger ID.
 
 ## Pi vorbereiten
 
@@ -31,8 +32,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.4/ugso-mqtt-distributor-0.1.4.tar.gz
-wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.4/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.5/ugso-mqtt-distributor-0.1.5.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.5/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -41,8 +42,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.4.tar.gz
-cd ugso-mqtt-distributor-0.1.4
+tar -xzf ugso-mqtt-distributor-0.1.5.tar.gz
+cd ugso-mqtt-distributor-0.1.5
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 
@@ -71,6 +72,22 @@ Ab 0.1.3 werden die unveränderten Mosquitto-Logzeilen einschließlich ihres sta
 In jeder Zigbee2MQTT-Instanz einen **anderen `base_topic`** verwenden, damit Geräte- und Steuerpfade nicht kollidieren, z. B. `zigbee_garage`, `zigbee_og`, `zigbee_keller`, `zigbee_garten`. Brokeradresse, Port und den jeweiligen Benutzer in den Clients eintragen. Direkt am Pi angemeldete MQTT-Clients abonnieren ihre Topics selbst.
 
 Home Assistant und ioBroker an denselben Broker anschließen. Das bedeutet noch keine automatische Geräteerstellung: Discovery und die jeweilige Zigbee2MQTT-/MQTT-Integration müssen im Zielsystem passend eingerichtet sein. Bestehende MQTT-Discovery-Einträge oder Gerätezuordnungen werden vom Installer nicht migriert.
+
+## ioBroker als Quelle und Discovery je Wert
+
+1. Beim MQTT-Benutzer **Bearbeiten** öffnen, Quelltyp **ioBroker** auswählen und dessen tatsächlichen Topic-Präfix eintragen, beispielsweise `ioBroker`. Passwort leer lassen, um es zu erhalten.
+2. **HA-Discovery für diesen Benutzer zulassen** aktivieren. Diese Auswahl ändert keine Lese-/Schreibrechte und veröffentlicht alleine noch keine Entitäten.
+3. ioBroker sendet die gewünschten Werte an diesen Broker. Unter **ioBroker-Werte / HA-Discovery → Werte neu laden** erscheinen skalare Werte und skalare JSON-Felder. ioBroker-Objekte mit `val`, `ack` und Zeitmetadaten verwenden den eigentlichen `val`-Inhalt.
+4. Am einzelnen Wert **Discovery bearbeiten** wählen und ausdrücklich **Diesen Wert per HA-Discovery bereitstellen** ankreuzen. Name, Typ, Einheit, Geräteklasse und bei Sensoren Zustandsklasse festlegen. Andere Werte bleiben abgewählt.
+5. Für HA-Ziele sowohl den ursprünglichen Datenbereich, z. B. `ioBroker/#`, als auch den passenden Discovery-Präfix weiterleiten. Discovery an einem Ziel alleine transportiert keine Zustandswerte.
+
+Die Quellenzuordnung erfolgt über konkrete, nicht überlappende Topic-Präfixe. Normale MQTT-Zustellungen enthalten nicht den Publisher-Benutzernamen: Der Quelltyp ist eine Konfiguration am Benutzer, kein Nachweis, welcher Benutzer eine einzelne Nachricht veröffentlicht hat. Andere Benutzer behalten ihre vollen Topic-Rechte. Groß-/Kleinschreibung beachten.
+
+Sensoren lesen Werte; Binärsensoren verwenden einstellbare Ein-/Aus-Payloads. Schalter und Zahleneingaben brauchen zusätzlich ein konkretes Befehls-Topic innerhalb des zugeordneten Quellbereichs. Der ioBroker-Datenpunkt muss dieses Topic abonnieren und den gesendeten Rohwert passend verarbeiten. Befehle werden ohne Retain konfiguriert. Discovery veröffentlicht Konfigurationen, keine Gerätebefehle.
+
+Die eindeutige ID wird aus gespeicherter Installations-ID sowie unverändertem Topic/JSON-Pfad gebildet. Name, Einheit und erneutes Aktivieren behalten diese ID. **Topic, JSON-Pfad oder Entitätstyp ändern** kann eine andere HA-Entität ergeben; Typwechsel ändern die HA-Domäne. Bereits vorhandene HA-Entitäten werden nicht automatisch übernommen. Bestehende Benutzernamen, Zugangsdaten, Ziel-IDs und Daten-Topics bleiben beim Update erhalten.
+
+Abwählen entfernt ausschließlich die von dieser Installation verwaltete Discovery-Konfiguration durch eine leere Retain-Nachricht. Fremde Discovery-Konfigurationen und die ursprünglichen Werte bleiben erhalten. Die Datei `discovery.json` enthält Installations-ID, Auswahl und bis zu 500 erkannte Werte einschließlich letzter Wertvorschau; sie liegt rootgeschützt und gehört zur Sicherung. JSON-Erkennung ist auf fünf Ebenen, 32 skalare Felder pro Nachricht und 64 KiB begrenzt. Es werden keine ioBroker-Objektmetadaten wie Einheiten automatisch behauptet: Diese Angaben werden im Editor geprüft und festgelegt.
 
 ## Ausgehende Clients / MQTT-Ziele
 
@@ -135,11 +152,12 @@ node --test tests/frontend.test.cjs
 python3 scripts/package.py
 ```
 
-Die Python-Tests benötigen Flask. Die zusätzlichen echten Broker-Tests laufen nur auf Linux mit den vier Mosquitto-Werkzeugen und verwenden ausschließlich Loopback, temporäre Dateien und eigene Testprozesse. Sie ändern keine bestehenden Dienste und keine echten Zugangsdaten. Siehe [Prüfbericht](docs/TESTBERICHT.md) und [Linux-Prüfungen auf GitHub](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions).
+Die Python-Tests benötigen Flask und Paho MQTT. Die zusätzlichen echten Broker-Tests laufen nur auf Linux mit den vier Mosquitto-Werkzeugen und verwenden ausschließlich Loopback, temporäre Dateien und eigene Testprozesse. Sie ändern keine bestehenden Dienste und keine echten Zugangsdaten. Siehe [Prüfbericht](docs/TESTBERICHT.md) und [Linux-Prüfungen auf GitHub](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions).
 
 ## Technische Referenzen
 
 - [Mosquitto-Konfiguration](https://mosquitto.org/man/mosquitto-conf-5.html)
 - [Mosquitto-Passwortverwaltung](https://mosquitto.org/man/mosquitto_passwd-1.html)
+- [Home Assistant MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery)
 - [Flask: Web-Sicherheit](https://flask.palletsprojects.com/en/stable/web-security/)
 - [Waitress: Servereinstellungen](https://docs.pylonsproject.org/projects/waitress/en/stable/arguments.html)

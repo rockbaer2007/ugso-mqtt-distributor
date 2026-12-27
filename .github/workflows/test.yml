@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install distribution dependencies
-        run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients iproute2 python3-flask python3-waitress
+        run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients iproute2 python3-flask python3-waitress python3-paho-mqtt
       - name: Unit tests and isolated loopback brokers
         run: /usr/bin/python3 -m unittest discover -s tests -v
       - name: Syntax and packaging

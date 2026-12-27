@@ -18,11 +18,12 @@ from pathlib import Path
 from .config import BASE, DATA, SOCKET, atomic, bridge, password, read_settings, render, username, validate
 from .connections import ConnectionMonitor, user_connection
 from .bridge_status import BridgeStatusMonitor
+from .discovery import DiscoveryEngine, source_settings, validate_source, check_sources
 
 BROKER = 'ugso-mqtt-broker.service'
 WEB = 'ugso-mqtt-web.service'
-FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'status.json', 'status-client/mosquitto_sub')
-MAX_MESSAGE = 2 * 1024 * 1024
+FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'status.json', 'status-client/mosquitto_sub', 'discovery.json')
+MAX_MESSAGE = 8 * 1024 * 1024
 
 
 def run(args):
@@ -41,6 +42,11 @@ class Controller:
         self.web_restart_pending = False
         self.monitor = ConnectionMonitor()
         self.bridge_monitor = BridgeStatusMonitor(self.base)
+        self.discovery = DiscoveryEngine(self.base)
+
+    def start_discovery(self):
+        identity = json.loads((self.base / 'status.json').read_text(encoding='utf-8'))
+        self.discovery.start(read_settings(self.base), self.users(), identity)
 
     def users(self):
         return json.loads((self.base / 'users.json').read_text(encoding='utf-8'))
@@ -62,6 +68,7 @@ class Controller:
         atomic(path, json.dumps(identity) + '\n')
 
     def backup(self):
+        self.discovery.flush()
         self.backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
         destination = self.backup_dir / f'config-{stamp}.tar.gz'
@@ -128,8 +135,9 @@ class Controller:
             self.web_restart_pending = False
 
     def apply(self, settings, users, bridges=None):
+        check_sources(users)
+        running = self.discovery.runtime
         self.monitor.invalidate()
-        self.bridge_monitor.close()
         old_settings, old_users, old_bridges = read_settings(self.base), self.users(), self.bridges()
         bridges = old_bridges if bridges is None else bridges
         render(settings, self.base, bridges=bridges)
@@ -140,6 +148,9 @@ class Controller:
                 except OSError as exc:
                     raise ValueError('Der gewünschte Port ist belegt oder nicht verfügbar.') from exc
         saved = self.backup()
+        if running:
+            self.discovery.close()
+        self.bridge_monitor.close()
         try:
             self.write(settings, users, bridges)
             self.restart_broker(settings)
@@ -147,10 +158,15 @@ class Controller:
             self.write(old_settings, old_users, old_bridges)
             try:
                 self.restart_broker(old_settings)
+                if running:
+                    self.start_discovery()
             except Exception:
                 raise RuntimeError('Änderung zurückgenommen; MQTT-Dienst bitte lokal prüfen.') from exc
             raise RuntimeError('Änderung zurückgenommen; bisherige Konfiguration wieder aktiv.') from exc
         self.monitor.invalidate()
+        self.discovery.configure(users)
+        if running:
+            self.start_discovery()
         result = {'backup': saved, 'message': 'Gespeichert. MQTT-Clients verbinden sich neu.'}
         if settings['web_port'] != old_settings['web_port']:
             self.web_restart_pending = True
@@ -177,7 +193,8 @@ class Controller:
                 targets = self.bridge_monitor.snapshot(settings, connections, bridges, active)
                 return {'settings': settings, 'active': active,
                         'connections': {k: v for k, v in connections.items() if k not in ('users', 'invocation')},
-                        'users': [{'name': k, 'enabled': v['enabled'], **user_connection(k, connections)} for k, v in sorted(self.users().items())],
+                        'users': [{'name': k, 'enabled': v['enabled'], **source_settings(v), **user_connection(k, connections)} for k, v in sorted(self.users().items())],
+                        'discovery': self.discovery.snapshot(),
                         'bridges': [{'id': key, **{k: v for k, v in value.items() if k != 'password'},
                                      **targets[key], 'password_set': bool(value.get('password'))} for key, value in sorted(bridges.items())]}
             if action == 'backup':
@@ -185,6 +202,10 @@ class Controller:
             if self.web_restart_pending:
                 raise ValueError('Webdienst startet neu. Bitte kurz warten.')
             settings, users = read_settings(self.base), copy.deepcopy(self.users())
+            if action == 'discovery_save':
+                saved = self.backup()
+                self.discovery.save(message.get('id'), message.get('settings'))
+                return {'backup': saved, 'message': 'Wert gespeichert. Discovery wird bei aktivierter Freigabe veröffentlicht.'}
             if action == 'settings':
                 candidate = validate(message.get('settings'))
                 if any(candidate[k] != settings[k] for k in ('bind', 'network')):
@@ -207,7 +228,12 @@ class Controller:
                 if not secret and name not in users:
                     raise ValueError('Für neue Benutzer ist ein Passwort erforderlich.')
                 hashed = self.hash_password(name, secret) if secret else users[name]['hash']
-                users[name] = {'hash': hashed, 'enabled': enabled}
+                source = validate_source({**source_settings(users.get(name, {})), **{key: message[key] for key in
+                    ('source_type', 'topic_prefix', 'discovery_enabled', 'discovery_prefix') if key in message}})
+                entry = {**users.get(name, {}), 'hash': hashed, 'enabled': enabled}
+                if any(key in message for key in ('source_type', 'topic_prefix', 'discovery_enabled', 'discovery_prefix')):
+                    entry.update(source)
+                users[name] = entry
                 return self.apply(settings, users)
             if action in ('bridge_save', 'bridge_delete'):
                 bridges = copy.deepcopy(self.bridges())
@@ -268,6 +294,7 @@ def main():
     web_gid = grp.getgrnam('ugso-mqtt').gr_gid
     broker_gid = grp.getgrnam('mosquitto').gr_gid
     manager = Controller(gid=broker_gid, uid=pwd.getpwnam('mosquitto').pw_uid)
+    manager.start_discovery()
 
     class Handler(socketserver.StreamRequestHandler):
         def handle(self):
@@ -294,6 +321,7 @@ def main():
             server.serve_forever()
         finally:
             manager.bridge_monitor.close()
+            manager.discovery.close()
 
 
 if __name__ == '__main__':

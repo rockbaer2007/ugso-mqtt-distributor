@@ -66,7 +66,7 @@ def create_app(settings, secret_key, backend=rpc):
     @app.route('/api/change', methods=['POST'])
     def change():
         message = request.get_json()
-        if not isinstance(message, dict) or message.get('action') not in ('settings', 'user_save', 'user_delete', 'backup', 'bridge_save', 'bridge_delete'):
+        if not isinstance(message, dict) or message.get('action') not in ('settings', 'user_save', 'user_delete', 'backup', 'bridge_save', 'bridge_delete', 'discovery_save'):
             abort(400)
         return jsonify(backend(message))
 

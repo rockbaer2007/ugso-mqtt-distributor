@@ -35,12 +35,15 @@ async function load() {
   for (const user of state.users) {
     const row = document.createElement('div'); row.className = 'user user-account';
     const info = document.createElement('div');
-    const title = document.createElement('strong'); title.textContent = `${user.name} · ${user.enabled ? 'Zugang aktiviert' : 'Zugang deaktiviert'} · Lesen / Schreiben`;
+    const title = document.createElement('strong'); title.textContent = `${user.name} · ${user.enabled ? 'Zugang aktiviert' : 'Zugang deaktiviert'} · Lesen / Schreiben${user.source_type === 'iobroker' ? ' · ioBroker (' + user.topic_prefix + '/#)' : ''}`;
     const live = document.createElement('p'); live.className = 'connection-status'; live.dataset.mqttUser = user.name;
     connectionBadge(live, user); info.append(title);
     const actions = document.createElement('div'); actions.className = 'actions';
     const edit = document.createElement('button'); edit.textContent = 'Bearbeiten';
-    edit.addEventListener('click', () => { el('username').value = user.name; el('password').value = ''; el('enabled').checked = user.enabled; el('username').focus(); });
+    edit.addEventListener('click', () => { el('username').value = user.name; el('password').value = ''; el('enabled').checked = user.enabled;
+      el('source-type').value = user.source_type || 'standard'; el('source-prefix').value = user.topic_prefix || '';
+      el('source-discovery').checked = user.discovery_enabled || false; el('source-discovery-prefix').value = user.discovery_prefix || 'homeassistant';
+      sourceOptions(); el('username').focus(); });
     const remove = document.createElement('button'); remove.textContent = 'Entfernen'; remove.className = 'danger';
     remove.addEventListener('click', () => { if (confirm(`MQTT-Zugang „${user.name}“ entfernen? Zugehörige Clients verlieren den Zugriff.`)) change({action: 'user_delete', name: user.name}); });
     actions.append(edit, remove); row.append(info, live, actions); users.append(row);
@@ -63,6 +66,59 @@ async function load() {
     remove.addEventListener('click', () => { if (confirm(`Ausgang „${target.name}“ entfernen? Bereits weitergeleitete Daten am Ziel bleiben erhalten.`)) change({action: 'bridge_delete', id: target.id}); });
     actions.append(edit, remove); row.append(text, actions); bridges.append(row);
   }
+  renderDiscovery(state);
+}
+function sourceOptions() { el('source-options').hidden = el('source-type').value !== 'iobroker'; }
+function discoveryOptions() {
+  const component = el('value-component').value;
+  el('value-control-options').hidden = !['switch', 'number'].includes(component);
+  el('value-binary-options').hidden = !['binary_sensor', 'switch'].includes(component);
+  el('value-number-options').hidden = component !== 'number';
+}
+function discoveryValueText(value) {
+  return `${value.topic}${value.path.length ? ' · JSON: ' + value.path.join('.') : ''} · ${value.last_value} · ${value.published ? 'Discovery gesendet' : value.settings.enabled ? 'Discovery ausgewählt / wartet auf Freigabe oder MQTT' : 'Discovery aus'}`;
+}
+function renderDiscovery(current, refreshList = true) {
+  const snapshot = current.discovery || {values: [], connected: false, error: ''};
+  el('discovery-status').textContent = `${snapshot.connected ? 'Discovery-Dienst verbunden' : 'Discovery-Dienst wartet auf MQTT'} · ${snapshot.values.length}/500 erkannte Werte${snapshot.error ? ' · ' + snapshot.error : ''}`;
+  if (!refreshList) {
+    document.querySelectorAll('[data-discovery-id]').forEach(node => {
+      const value = snapshot.values.find(value => value.id === node.dataset.discoveryId);
+      if (value) node.textContent = discoveryValueText(value);
+    });
+    return;
+  }
+  const selector = el('discovery-source-filter');
+  const selected = selector.value;
+  selector.replaceChildren();
+  const all = document.createElement('option'); all.value = ''; all.textContent = 'Alle Quellen'; selector.append(all);
+  for (const user of current.users.filter(user => user.source_type === 'iobroker')) {
+    const option = document.createElement('option'); option.value = user.name; option.textContent = user.name; selector.append(option);
+  }
+  selector.value = selected;
+  const list = el('discovery-values'); list.replaceChildren();
+  const values = snapshot.values.filter(value => !selector.value || value.source_user === selector.value);
+  if (!values.length) list.textContent = 'Noch keine Werte dieser Quelle empfangen. Quelle und Topic-Präfix prüfen, dann eine Nachricht senden.';
+  for (const value of values) {
+    const row = document.createElement('div'); row.className = 'user';
+    const text = document.createElement('div');
+    const title = document.createElement('strong'); title.textContent = `${value.source_user} · ${value.settings.name}`;
+    const detail = document.createElement('p'); detail.className = 'muted';
+    detail.dataset.discoveryId = value.id;
+    detail.textContent = discoveryValueText(value);
+    const edit = document.createElement('button'); edit.textContent = 'Discovery bearbeiten'; edit.addEventListener('click', () => editDiscovery(value));
+    text.append(title, detail); row.append(text, edit); list.append(row);
+  }
+}
+function editDiscovery(value) {
+  el('discovery-id').value = value.id;
+  el('discovery-topic').textContent = `${value.topic}${value.path.length ? ' · JSON: ' + value.path.join('.') : ''} · ID: ${value.unique_id}`;
+  const spec = value.settings;
+  el('value-enabled').checked = spec.enabled;
+  for (const [field, key] of Object.entries({'name': 'name', 'component': 'component', 'unit': 'unit', 'device-class': 'device_class',
+    'state-class': 'state_class', 'command-topic': 'command_topic', 'payload-on': 'payload_on', 'payload-off': 'payload_off', 'min': 'min', 'max': 'max', 'step': 'step'})) el('value-' + field).value = spec[key];
+  discoveryOptions(); el('discovery-editor').hidden = false;
+  el('discovery-editor').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 function bridgeBadge(node, target) {
   const status = target?.connection_status || 'unknown';
@@ -91,6 +147,8 @@ async function pollConnections() {
   try {
     const current = await request('/api/state');
     state.csrf = current.csrf;
+    state.discovery = current.discovery;
+    renderDiscovery(current, false);
     el('broker').textContent = current.active ? 'MQTT-Broker läuft' : 'MQTT-Broker ist nicht bereit';
     el('dot').classList.toggle('active', current.active);
     connectionTime(current.connections);
@@ -143,7 +201,21 @@ async function change(message) {
   finally { setBusy(false); }
 }
 el('settings-form').addEventListener('submit', event => { event.preventDefault(); if (!state) return; change({action: 'settings', settings: {...state.settings, name: el('server-name').value, mqtt_port: Number(el('mqtt-port').value), web_port: Number(el('web-port').value)}}); });
-el('user-form').addEventListener('submit', event => { event.preventDefault(); if (!state) return; change({action: 'user_save', name: el('username').value, password: el('password').value, enabled: el('enabled').checked}); });
+el('user-form').addEventListener('submit', event => { event.preventDefault(); if (!state) return; change({action: 'user_save', name: el('username').value, password: el('password').value, enabled: el('enabled').checked,
+  source_type: el('source-type').value, topic_prefix: el('source-prefix').value, discovery_enabled: el('source-discovery').checked, discovery_prefix: el('source-discovery-prefix').value}); });
+el('source-type').addEventListener('change', sourceOptions);
+el('value-component').addEventListener('change', discoveryOptions);
+el('discovery-cancel').addEventListener('click', () => { el('discovery-editor').hidden = true; });
+el('discovery-source-filter').addEventListener('change', () => renderDiscovery(state));
+el('discovery-refresh').addEventListener('click', async () => { try { await load(); status('Werteliste aktualisiert.'); } catch (error) { status(error.message, true); } });
+el('discovery-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const settings = {enabled: el('value-enabled').checked};
+  for (const [field, key] of Object.entries({'name': 'name', 'component': 'component', 'unit': 'unit', 'device-class': 'device_class',
+    'state-class': 'state_class', 'command-topic': 'command_topic', 'payload-on': 'payload_on', 'payload-off': 'payload_off'})) settings[key] = el('value-' + field).value;
+  for (const key of ['min', 'max', 'step']) settings[key] = Number(el('value-' + key).value);
+  change({action: 'discovery_save', id: el('discovery-id').value, settings});
+});
 el('backup').addEventListener('click', () => change({action: 'backup'}));
 el('new-bridge').addEventListener('click', () => editBridge(null));
 el('bridge-cancel').addEventListener('click', () => editBridge(null));
