@@ -40,6 +40,39 @@ async function load() {
     remove.addEventListener('click', () => { if (confirm(`MQTT-Zugang „${user.name}“ entfernen? Zugehörige Clients verlieren den Zugriff.`)) change({action: 'user_delete', name: user.name}); });
     actions.append(edit, remove); row.append(title, actions); users.append(row);
   }
+  const bridges = el('bridges'); bridges.replaceChildren();
+  if (!state.bridges?.length) bridges.textContent = 'Noch keine Ausgangsverbindung eingerichtet.';
+  for (const target of state.bridges || []) {
+    const row = document.createElement('div'); row.className = 'user';
+    const text = document.createElement('div');
+    const title = document.createElement('strong'); title.textContent = `${target.name} · ${target.host}:${target.port}`;
+    const details = document.createElement('p'); details.className = 'muted';
+    details.textContent = `${target.enabled ? 'Verbindung aktiviert' : 'Deaktiviert'} · HA-Discovery ${target.discovery ? 'Ein' : 'Aus'} · Beide Richtungen · Benutzer ${target.username}`;
+    const note = document.createElement('p'); note.className = 'muted';
+    note.textContent = 'Aktiviert ist keine Verbindungsbestätigung. Empfang am Ziel oder Brokerprotokoll prüfen.';
+    text.append(title, details, note);
+    const actions = document.createElement('div'); actions.className = 'actions';
+    const edit = document.createElement('button'); edit.textContent = 'Bearbeiten';
+    edit.addEventListener('click', () => editBridge(target));
+    const remove = document.createElement('button'); remove.textContent = 'Entfernen'; remove.className = 'danger';
+    remove.addEventListener('click', () => { if (confirm(`Ausgang „${target.name}“ entfernen? Bereits weitergeleitete Daten am Ziel bleiben erhalten.`)) change({action: 'bridge_delete', id: target.id}); });
+    actions.append(edit, remove); row.append(text, actions); bridges.append(row);
+  }
+}
+function editBridge(target) {
+  el('bridge-heading').textContent = target ? 'MQTT-Ziel bearbeiten' : 'MQTT-Ziel anlegen';
+  el('bridge-id').value = target?.id || '';
+  el('bridge-name').value = target?.name || '';
+  el('bridge-host').value = target?.host || '';
+  el('bridge-port').value = target?.port || 1883;
+  el('bridge-user').value = target?.username || '';
+  el('bridge-password').value = '';
+  el('bridge-enabled').checked = target?.enabled ?? true;
+  el('bridge-discovery').checked = target?.discovery ?? true;
+  el('bridge-prefix').value = target?.discovery_prefix || 'homeassistant';
+  el('bridge-preset').value = target ? 'other' : 'ha';
+  el('bridge-editor').scrollIntoView({behavior: 'smooth', block: 'start'});
+  el('bridge-name').focus({preventScroll: true});
 }
 async function change(message) {
   if (busy) return;
@@ -47,6 +80,12 @@ async function change(message) {
   try {
     const result = await request('/api/change', message);
     el('password').value = '';
+    el('bridge-password').value = '';
+    if (message.action === 'bridge_save' || message.action === 'bridge_delete') {
+      el('bridge-id').value = '';
+      el('bridge-form').reset();
+      el('bridge-heading').textContent = 'MQTT-Ziel anlegen';
+    }
     if (result.redirect) {
       const target = new URL(result.redirect);
       if (target.hostname !== location.hostname || target.protocol !== 'http:') throw new Error('Unerwartete Zieladresse. Neue Adresse manuell öffnen.');
@@ -61,5 +100,15 @@ async function change(message) {
 el('settings-form').addEventListener('submit', event => { event.preventDefault(); if (!state) return; change({action: 'settings', settings: {...state.settings, name: el('server-name').value, mqtt_port: Number(el('mqtt-port').value), web_port: Number(el('web-port').value)}}); });
 el('user-form').addEventListener('submit', event => { event.preventDefault(); if (!state) return; change({action: 'user_save', name: el('username').value, password: el('password').value, enabled: el('enabled').checked}); });
 el('backup').addEventListener('click', () => change({action: 'backup'}));
+el('new-bridge').addEventListener('click', () => editBridge(null));
+el('bridge-cancel').addEventListener('click', () => editBridge(null));
+el('bridge-preset').addEventListener('change', () => { el('bridge-discovery').checked = el('bridge-preset').value === 'ha'; });
+el('bridge-form').addEventListener('submit', event => {
+  event.preventDefault(); if (!state) return;
+  change({action: 'bridge_save', id: el('bridge-id').value, password: el('bridge-password').value,
+    bridge: {name: el('bridge-name').value, host: el('bridge-host').value, port: Number(el('bridge-port').value),
+      username: el('bridge-user').value, enabled: el('bridge-enabled').checked,
+      discovery: el('bridge-discovery').checked, discovery_prefix: el('bridge-prefix').value}});
+});
 el('refresh').addEventListener('click', async () => { setBusy(true); try { await load(); status('Aktualisiert.'); } catch (error) { status(error.message, true); } finally { setBusy(false); } });
 load().then(() => status('Bereit.')).catch(error => status(error.message, true));

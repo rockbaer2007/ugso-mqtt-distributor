@@ -40,6 +40,31 @@ def username(value):
     return value
 
 
+def bridge(value):
+    keys = {'name', 'host', 'port', 'username', 'enabled', 'discovery', 'discovery_prefix'}
+    if not isinstance(value, dict) or set(value) != keys:
+        raise ValueError('Ungültige Zieleinstellungen.')
+    result = dict(value)
+    if not isinstance(value['name'], str) or not 1 <= len(value['name'].strip()) <= 80 or any(ord(c) < 32 for c in value['name']):
+        raise ValueError('Zielname: 1–80 Zeichen.')
+    try:
+        address = ipaddress.IPv4Address(value['host'])
+    except (ValueError, TypeError) as exc:
+        raise ValueError('Für das Ziel eine private IPv4-Adresse angeben.') from exc
+    if not any(address in net for net in PRIVATE):
+        raise ValueError('MQTT-Ziele müssen im privaten IPv4-Netz liegen.')
+    if type(value['port']) is not int or not 1 <= value['port'] <= 65535:
+        raise ValueError('Ziel-Port: 1–65535.')
+    username(value['username'])
+    if any(type(value[key]) is not bool for key in ('enabled', 'discovery')):
+        raise ValueError('Aktivierungsstatus und Discovery-Auswahl fehlen.')
+    prefix = value['discovery_prefix']
+    if not isinstance(prefix, str) or not re.fullmatch(r'[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*', prefix) or len(prefix) > 128:
+        raise ValueError('Discovery-Präfix ohne Platzhalter, Leerzeichen oder abschließenden Schrägstrich angeben.')
+    result.update(name=value['name'].strip(), host=str(address))
+    return result
+
+
 def password(value):
     if not isinstance(value, str) or not 8 <= len(value) <= 256 or any(c in value for c in '\r\n\x00'):
         raise ValueError('Passwort: 8–256 Zeichen ohne Zeilenumbruch.')
@@ -73,13 +98,14 @@ def read_settings(base=BASE):
     return validate(json.loads((base / 'settings.json').read_text(encoding='utf-8')))
 
 
-def render(settings, base=BASE, data=DATA):
+def render(settings, base=BASE, data=DATA, bridges=None):
     settings = validate(settings)
-    return '\n'.join([
+    lines = [
         '# Managed by UGSo MQTT Verteiler. Do not edit while services run.',
         f"listener {settings['mqtt_port']} {settings['bind']}",
         'allow_anonymous false',
         f'password_file {base}/passwords',
+        f'acl_file {base}/acl',
         'persistence true',
         f'persistence_location {data}/broker/',
         'autosave_interval 60',
@@ -89,4 +115,48 @@ def render(settings, base=BASE, data=DATA):
         'max_packet_size 1048576',
         'max_queued_messages 1000',
         ''
-    ])
+    ]
+    for ident, entry in sorted((bridges or {}).items()):
+        public = bridge({key: entry[key] for key in ('name', 'host', 'port', 'username', 'enabled', 'discovery', 'discovery_prefix')})
+        if not re.fullmatch(r'[a-f0-9]{24}', ident):
+            raise ValueError('Ungültige Ziel-ID.')
+        if public['host'] == settings['bind'] and public['port'] == settings['mqtt_port']:
+            raise ValueError('Der Verteiler darf nicht mit sich selbst verbunden werden.')
+        if not public['enabled']:
+            continue
+        lines += [
+            f'connection ugso_{ident}',
+            f"address {public['host']}:{public['port']}",
+            f'remote_clientid ugso-{ident}',
+            f'local_clientid ugso-local-{ident}',
+            f'local_username ugso_bridge_{ident}',
+            f"local_password {entry['local_password']}",
+            f"remote_username {public['username']}",
+            f"remote_password {entry['password']}",
+            'bridge_protocol_version mqttv311',
+            'try_private true',
+            'cleansession true',
+            'start_type automatic',
+            'restart_timeout 5 30',
+            'notifications true',
+            'notifications_local_only true',
+            f'notification_topic ugso/distributor/bridges/{ident}/state',
+            'topic # both 1',
+            '',
+        ]
+    return '\n'.join(lines)
+
+
+def render_acl(users, bridges):
+    lines = ['# Managed topic permissions. Regular users retain full access.']
+    for name, entry in sorted(users.items()):
+        if entry['enabled']:
+            lines += [f'user {username(name)}', 'topic readwrite #', 'topic read $SYS/#', '']
+    for ident, entry in sorted(bridges.items()):
+        if entry['enabled']:
+            lines += [f'user ugso_bridge_{ident}', 'topic readwrite #']
+            if not entry['discovery']:
+                # Deny has precedence over the broad read/write rule, in both directions.
+                lines += [f"topic deny {entry['discovery_prefix']}/#"]
+            lines += ['']
+    return '\n'.join(lines) + '\n'

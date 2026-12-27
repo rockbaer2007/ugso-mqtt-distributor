@@ -19,6 +19,9 @@ def main():
         required = ('users.json', 'passwords', 'mosquitto.conf')
         if not all((BASE / file).is_file() for file in required):
             raise SystemExit('Unvollständige bestehende Konfiguration; Sicherung manuell prüfen.')
+        manager = Controller(gid=grp.getgrnam('mosquitto').gr_gid)
+        # Installer already archived the old configuration. Preserve every account and target.
+        manager.write(settings, manager.users(), manager.bridges())
         print(f"Vorhandene Konfiguration erhalten: http://{settings['bind']}:{settings['web_port']}/")
         return
     if any((BASE / file).exists() for file in ('users.json', 'passwords', 'mosquitto.conf')):

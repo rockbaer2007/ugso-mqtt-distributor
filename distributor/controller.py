@@ -3,6 +3,8 @@ import copy
 import datetime
 import json
 import os
+import re
+import secrets
 import socket
 import socketserver
 import struct
@@ -13,11 +15,11 @@ import threading
 import time
 from pathlib import Path
 
-from .config import BASE, DATA, SOCKET, atomic, password, read_settings, render, username, validate
+from .config import BASE, DATA, SOCKET, atomic, bridge, password, read_settings, render, render_acl, username, validate
 
 BROKER = 'ugso-mqtt-broker.service'
 WEB = 'ugso-mqtt-web.service'
-FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf')
+FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'acl')
 MAX_MESSAGE = 65536
 
 
@@ -38,6 +40,10 @@ class Controller:
     def users(self):
         return json.loads((self.base / 'users.json').read_text(encoding='utf-8'))
 
+    def bridges(self):
+        path = self.base / 'bridges.json'
+        return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+
     def backup(self):
         self.backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
@@ -45,7 +51,8 @@ class Controller:
         fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(fd, 'wb') as stream, tarfile.open(fileobj=stream, mode='w:gz') as archive:
             for name in FILES:
-                archive.add(self.base / name, arcname=name, recursive=False)
+                if (self.base / name).is_file():
+                    archive.add(self.base / name, arcname=name, recursive=False)
         return destination.name
 
     def hash_password(self, user, secret):
@@ -65,12 +72,17 @@ class Controller:
         finally:
             Path(name).unlink(missing_ok=True)
 
-    def write(self, settings, users):
+    def write(self, settings, users, bridges=None):
+        bridges = self.bridges() if bridges is None else bridges
+        config = render(settings, self.base, bridges=bridges)
         atomic(self.base / 'settings.json', json.dumps(settings, ensure_ascii=False, indent=2) + '\n', 0o644)
         atomic(self.base / 'users.json', json.dumps(users, indent=2) + '\n')
+        atomic(self.base / 'bridges.json', json.dumps(bridges, ensure_ascii=False, indent=2) + '\n')
         lines = [f'{username(name)}:{entry["hash"]}\n' for name, entry in sorted(users.items()) if entry['enabled']]
+        lines += [f'ugso_bridge_{ident}:{entry["local_hash"]}\n' for ident, entry in sorted(bridges.items()) if entry['enabled']]
         atomic(self.base / 'passwords', ''.join(lines), 0o640, self.gid)
-        atomic(self.base / 'mosquitto.conf', render(settings, self.base), 0o640, self.gid)
+        atomic(self.base / 'acl', render_acl(users, bridges), 0o640, self.gid)
+        atomic(self.base / 'mosquitto.conf', config, 0o640, self.gid)
 
     def port_available(self, address, port):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -93,8 +105,10 @@ class Controller:
         finally:
             self.web_restart_pending = False
 
-    def apply(self, settings, users):
-        old_settings, old_users = read_settings(self.base), self.users()
+    def apply(self, settings, users, bridges=None):
+        old_settings, old_users, old_bridges = read_settings(self.base), self.users(), self.bridges()
+        bridges = old_bridges if bridges is None else bridges
+        render(settings, self.base, bridges=bridges)
         for key in ('mqtt_port', 'web_port'):
             if settings[key] != old_settings[key]:
                 try:
@@ -103,10 +117,10 @@ class Controller:
                     raise ValueError('Der gewünschte Port ist belegt oder nicht verfügbar.') from exc
         saved = self.backup()
         try:
-            self.write(settings, users)
+            self.write(settings, users, bridges)
             self.restart_broker(settings)
         except Exception as exc:
-            self.write(old_settings, old_users)
+            self.write(old_settings, old_users, old_bridges)
             try:
                 self.restart_broker(old_settings)
             except Exception:
@@ -134,7 +148,9 @@ class Controller:
                 except RuntimeError:
                     active = False
                 return {'settings': settings, 'active': active,
-                        'users': [{'name': k, 'enabled': v['enabled']} for k, v in sorted(self.users().items())]}
+                        'users': [{'name': k, 'enabled': v['enabled']} for k, v in sorted(self.users().items())],
+                        'bridges': [{'id': key, **{k: v for k, v in value.items() if k not in ('password', 'local_password', 'local_hash')},
+                                     'password_set': bool(value.get('password'))} for key, value in sorted(self.bridges().items())]}
             if action == 'backup':
                 return {'backup': self.backup(), 'message': 'Konfigurationssicherung erstellt.'}
             if self.web_restart_pending:
@@ -147,6 +163,8 @@ class Controller:
                 return self.apply(candidate, users)
             if action == 'user_save':
                 name = username(message.get('name'))
+                if name.startswith('ugso_bridge_'):
+                    raise ValueError('Dieser Benutzerpräfix ist für interne Zielverbindungen reserviert.')
                 if name not in users and len(users) >= 100:
                     raise ValueError('Höchstens 100 MQTT-Zugänge werden unterstützt.')
                 enabled = message.get('enabled')
@@ -160,6 +178,40 @@ class Controller:
                 hashed = self.hash_password(name, secret) if secret else users[name]['hash']
                 users[name] = {'hash': hashed, 'enabled': enabled}
                 return self.apply(settings, users)
+            if action in ('bridge_save', 'bridge_delete'):
+                bridges = copy.deepcopy(self.bridges())
+                ident = message.get('id', '')
+                if not isinstance(ident, str) or (ident and not re.fullmatch(r'[a-f0-9]{24}', ident)):
+                    raise ValueError('Ungültige Ziel-ID.')
+                if ident and ident not in bridges:
+                    raise ValueError('Ziel nicht vorhanden.')
+                if action == 'bridge_delete':
+                    if not ident:
+                        raise ValueError('Ziel-ID fehlt.')
+                    del bridges[ident]
+                else:
+                    if not ident and len(bridges) >= 20:
+                        raise ValueError('Höchstens 20 MQTT-Ziele werden unterstützt.')
+                    value = bridge(message.get('bridge'))
+                    if any(key != ident and other['host'] == value['host'] and other['port'] == value['port'] for key, other in bridges.items()):
+                        raise ValueError('Dieser Zielbroker ist bereits eingetragen.')
+                    old = bridges.get(ident)
+                    secret = message.get('password', '')
+                    if not isinstance(secret, str):
+                        raise ValueError('Ungültiges Zielpasswort.')
+                    if secret and (not 1 <= len(secret) <= 256 or any(ord(c) < 32 for c in secret) or secret != secret.strip()):
+                        raise ValueError('Zielpasswort: höchstens 256 Zeichen, ohne Steuerzeichen oder Leerraum am Anfang/Ende.')
+                    if not secret and (not old or value['host'] != old['host'] or value['port'] != old['port'] or value['username'] != old['username']):
+                        raise ValueError('Für neue oder geänderte Zugangsdaten das Zielpasswort erneut eingeben.')
+                    if not ident:
+                        ident = secrets.token_hex(12)
+                        if f'ugso_bridge_{ident}' in users:
+                            raise ValueError('Interne Benutzer-ID kollidiert. Bitte erneut speichern.')
+                    local_password = old['local_password'] if old else secrets.token_hex(24)
+                    local_hash = old['local_hash'] if old else self.hash_password(f'ugso_bridge_{ident}', local_password)
+                    bridges[ident] = {**value, 'password': secret or old['password'],
+                                      'local_password': local_password, 'local_hash': local_hash}
+                return self.apply(settings, users, bridges)
             if action == 'user_delete':
                 name = username(message.get('name'))
                 if name not in users:
