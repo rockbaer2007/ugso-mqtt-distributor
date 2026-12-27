@@ -2,6 +2,7 @@
 let state;
 let busy = false;
 let polling = false;
+let pendingImport = null;
 const el = id => document.getElementById(id);
 function status(message, error = false) {
   el('status').textContent = message;
@@ -55,7 +56,7 @@ async function load() {
     const text = document.createElement('div');
     const title = document.createElement('strong'); title.textContent = `${target.name} · ${target.host}:${target.port}`;
     const details = document.createElement('p'); details.className = 'muted';
-    details.textContent = `${target.enabled ? 'Verbindung aktiviert' : 'Deaktiviert'} · ${target.protocol === 'mqttv50' ? 'MQTT 5' : 'MQTT 3.1.1'} · HA-Discovery ${target.discovery ? 'Ein' : 'Aus'} · Beide Richtungen · Benutzer ${target.username} · Topics: ${target.topics.join(', ')}`;
+    details.textContent = `${target.enabled ? 'Verbindung aktiviert' : 'Deaktiviert'} · ${target.protocol === 'mqttv50' ? 'MQTT 5' : 'MQTT 3.1.1'} · HA-Discovery ${target.discovery ? 'Ein' : 'Aus'} · Zigbee-Rückweg ${target.zigbee_safe !== false ? 'nur Befehle' : 'alle Daten'} · Benutzer ${target.username} · Topics: ${target.topics.join(', ')}`;
     const note = document.createElement('p'); note.className = 'connection-status'; note.dataset.bridgeId = target.id;
     bridgeBadge(note, target);
     text.append(title, details, note);
@@ -170,6 +171,7 @@ function editBridge(target) {
   el('bridge-password').value = '';
   el('bridge-enabled').checked = target?.enabled ?? true;
   el('bridge-discovery').checked = target?.discovery ?? true;
+  el('bridge-zigbee-safe').checked = target?.zigbee_safe ?? true;
   el('bridge-prefix').value = target?.discovery_prefix || 'homeassistant';
   el('bridge-topics').value = (target?.topics || ['zigbee2mqtt/#']).join('\n');
   el('bridge-protocol').value = target?.protocol || 'mqttv311';
@@ -182,6 +184,7 @@ async function change(message) {
   setBusy(true); status('Wird gesichert und übernommen …');
   try {
     const result = await request('/api/change', message);
+    if (message.action === 'config_import') clearImport();
     el('password').value = '';
     el('bridge-password').value = '';
     if (message.action === 'bridge_save' || message.action === 'bridge_delete') {
@@ -225,8 +228,57 @@ el('bridge-form').addEventListener('submit', event => {
   change({action: 'bridge_save', id: el('bridge-id').value, password: el('bridge-password').value,
     bridge: {name: el('bridge-name').value, host: el('bridge-host').value, port: Number(el('bridge-port').value),
       username: el('bridge-user').value, enabled: el('bridge-enabled').checked,
-      discovery: el('bridge-discovery').checked, discovery_prefix: el('bridge-prefix').value,
+      discovery: el('bridge-discovery').checked, discovery_prefix: el('bridge-prefix').value, zigbee_safe: el('bridge-zigbee-safe').checked,
       protocol: el('bridge-protocol').value, topics: el('bridge-topics').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean)}});
+});
+function clearImport() {
+  pendingImport = null;
+  el('import-preview').hidden = true;
+  el('import-file').value = '';
+}
+el('export-settings').addEventListener('click', async () => {
+  if (busy || !state) return;
+  setBusy(true);
+  try {
+    const response = await fetch('/api/export', {method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': state.csrf}, body: '{}'});
+    if (!response.ok) throw new Error('Export fehlgeschlagen. Seite neu laden und erneut versuchen.');
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a'); link.href = url;
+    link.download = `ugso-mqtt-settings-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status('Einstellungen exportiert. Datei enthält Zugangsdaten und Passworthashes; geschützt aufbewahren.');
+  } catch (error) { status(error.message, true); }
+  finally { setBusy(false); }
+});
+el('import-file').addEventListener('change', () => { pendingImport = null; el('import-preview').hidden = true; });
+el('import-check').addEventListener('click', async () => {
+  if (busy || !state) return;
+  pendingImport = null; el('import-preview').hidden = true;
+  const file = el('import-file').files?.[0];
+  if (!file) return status('Bitte zuerst eine exportierte JSON-Datei auswählen.', true);
+  if (file.size > 2 * 1024 * 1024) return status('Die Datei darf höchstens 2 MiB groß sein.', true);
+  setBusy(true);
+  try {
+    const document = JSON.parse(await file.text());
+    const result = await request('/api/change', {action: 'import_preview', document});
+    const p = result.preview;
+    el('import-summary').textContent = `Benutzer: ${p.users.added.length} neu, ${p.users.changed.length} geändert. ` +
+      `Ziele: ${p.bridges.added.length} neu, ${p.bridges.changed.length} geändert. ` +
+      `Discovery-Werte: ${p.discovery.added} neu, ${p.discovery.changed} geändert. ` +
+      `Serverfelder: ${p.settings.join(', ') || 'unverändert'}. ` +
+      (p.broker_restart ? 'MQTT-Port wird geändert; alle Clients verbinden sich neu. ' : 'Kein zentraler Broker-Neustart. ') +
+      (p.web_restart ? 'Webdienst startet neu. ' : '') + result.message;
+    pendingImport = {document, token: result.token};
+    el('import-preview').hidden = false;
+    status('Import geprüft. Noch keine Einstellungen geändert.');
+  } catch (error) { status(error instanceof SyntaxError ? 'Keine gültige JSON-Datei.' : error.message, true); }
+  finally { setBusy(false); }
+});
+el('import-cancel').addEventListener('click', clearImport);
+el('import-apply').addEventListener('click', () => {
+  if (pendingImport && confirm('Geprüfte Einstellungen übernehmen? Bestehende gleichnamige Einträge werden aktualisiert. Vorher wird automatisch gesichert.'))
+    change({action: 'config_import', ...pendingImport});
 });
 el('refresh').addEventListener('click', async () => { setBusy(true); try { await load(); status('Aktualisiert.'); } catch (error) { status(error.message, true); } finally { setBusy(false); } });
 load().then(() => status('Bereit.')).catch(error => status(error.message, true));

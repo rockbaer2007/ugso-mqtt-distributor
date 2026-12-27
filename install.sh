@@ -23,7 +23,7 @@ if [[ ! -f /etc/ugso-mqtt-distributor/settings.json && ( -z "$bind" || -z "$netw
   echo 'Erstinstallation: sudo bash install.sh --bind PI-IP --network LAN-CIDR [--mqtt-port 1883 --web-port 8080]' >&2
   exit 1
 fi
-for unit in ugso-mqtt-broker ugso-mqtt-controller ugso-mqtt-web; do
+for unit in ugso-mqtt-broker ugso-mqtt-controller ugso-mqtt-web ugso-mqtt-target@; do
   if systemctl cat "$unit.service" >/dev/null 2>&1 && [[ ! -f /opt/ugso-mqtt-distributor/.managed ]]; then
     echo "Unbekannter vorhandener Dienst $unit; Installation abgebrochen." >&2; exit 1
   fi
@@ -76,14 +76,40 @@ cp -R "$source_dir/distributor" "$release/"
 find "$release" -type d -exec chmod 0755 {} +
 find "$release" -type f -exec chmod 0644 {} +
 cd "$release"
-python3 -m distributor.setup --bind "$bind" --network "$network" --mqtt-port "$mqtt_port" --web-port "$web_port"
 old_release=$(readlink /opt/ugso-mqtt-distributor/current || true)
 unit_backup="/var/backups/ugso-mqtt-distributor/units-$stamp"
 install -d -m 0700 "$unit_backup"
-for unit in ugso-mqtt-broker ugso-mqtt-controller ugso-mqtt-web; do
+for unit in ugso-mqtt-broker ugso-mqtt-controller ugso-mqtt-web ugso-mqtt-target@; do
   if [[ -f "/etc/systemd/system/$unit.service" ]]; then
     cp "/etc/systemd/system/$unit.service" "$unit_backup/"
   fi
+done
+rollback() {
+  trap - ERR
+  if [[ -n "$old_release" ]]; then
+    systemctl stop ugso-mqtt-web.service ugso-mqtt-controller.service 'ugso-mqtt-target@*.service' ugso-mqtt-broker.service || true
+    tar -xzf "/var/backups/ugso-mqtt-distributor/pre-install-config-$stamp.tar.gz" -C /etc
+    ln -sfn "$old_release" /opt/ugso-mqtt-distributor/current
+    for unit in ugso-mqtt-broker ugso-mqtt-controller ugso-mqtt-web ugso-mqtt-target@; do
+      if [[ -f "$unit_backup/$unit.service" ]]; then
+        install -m 0644 "$unit_backup/$unit.service" "/etc/systemd/system/$unit.service"
+      elif [[ "$unit" == 'ugso-mqtt-target@' ]]; then
+        rm -f /etc/systemd/system/ugso-mqtt-target@.service
+      fi
+    done
+    systemctl daemon-reload
+    systemctl restart ugso-mqtt-broker.service ugso-mqtt-controller.service ugso-mqtt-web.service || true
+  fi
+  echo 'Installation fehlgeschlagen. Vorhandener Programmstand und Konfiguration wurden zurückgestellt; Dienststatus lokal prüfen. Sicherungen: /var/backups/ugso-mqtt-distributor.' >&2
+  exit 1
+}
+trap rollback ERR
+# Stop configuration writers before migrating; broker sessions stay up until the update restart.
+if [[ -n "$old_release" ]]; then
+  systemctl stop ugso-mqtt-web.service ugso-mqtt-controller.service
+fi
+python3 -m distributor.setup --bind "$bind" --network "$network" --mqtt-port "$mqtt_port" --web-port "$web_port"
+for unit in ugso-mqtt-broker ugso-mqtt-controller ugso-mqtt-web ugso-mqtt-target@; do
   install -m 0644 "$source_dir/systemd/$unit.service" "/etc/systemd/system/$unit.service"
 done
 ln -sfn "$release" /opt/ugso-mqtt-distributor/current
@@ -97,20 +123,8 @@ check_services() {
   systemctl is-active --quiet ugso-mqtt-broker.service ugso-mqtt-controller.service ugso-mqtt-web.service || return 1
   python3 -c 'from distributor.controller import rpc; assert rpc({"action":"state"})["active"]' || return 1
 }
-if ! check_services; then
-  if [[ -n "$old_release" ]]; then
-    ln -sfn "$old_release" /opt/ugso-mqtt-distributor/current
-    for unit in ugso-mqtt-broker ugso-mqtt-controller ugso-mqtt-web; do
-      if [[ -f "$unit_backup/$unit.service" ]]; then
-        install -m 0644 "$unit_backup/$unit.service" "/etc/systemd/system/$unit.service"
-      fi
-    done
-    systemctl daemon-reload
-    systemctl restart ugso-mqtt-broker.service ugso-mqtt-controller.service ugso-mqtt-web.service || true
-  fi
-  echo 'Dienststart fehlgeschlagen. Vorherigen Programmstand, sofern vorhanden, wieder verknüpft. Sicherungen liegen in /var/backups/ugso-mqtt-distributor.' >&2
-  exit 1
-fi
+if ! check_services; then rollback; fi
+trap - ERR
 echo 'Installiert. Adresse ausschließlich über die feste Pi-IP öffnen:'
 python3 -c 'from distributor.config import read_settings; s=read_settings(); print("http://%s:%s/" % (s["bind"], s["web_port"]))'
 echo 'Noch kein Standardbenutzer: ersten MQTT-Zugang in der Weboberfläche anlegen.'

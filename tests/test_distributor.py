@@ -61,7 +61,7 @@ class ControllerTests(unittest.TestCase):
             self.assertEqual(set(archive.getnames()), {'settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'discovery.json'})
 
     def test_blank_password_preserves_existing_hash(self):
-        with patch.object(self.manager, 'restart_broker'), patch.object(self.manager, 'hash_password') as hashing:
+        with patch.object(self.manager, 'reload_broker'), patch.object(self.manager, 'revoke_users'), patch.object(self.manager, 'hash_password') as hashing:
             self.manager.dispatch({'action': 'user_save', 'name': 'ha', 'enabled': False, 'password': ''})
         hashing.assert_not_called()
         self.assertEqual(self.manager.users()['ha']['hash'], '$7$oldhash')
@@ -126,7 +126,7 @@ class ControllerTests(unittest.TestCase):
     def test_user_delete_and_preserve_other_user(self):
         others = {'iobroker': {'hash': '$7$other', 'enabled': True}}
         self.manager.write(SETTINGS, {**self.users, **others})
-        with patch.object(self.manager, 'restart_broker'):
+        with patch.object(self.manager, 'reload_broker'), patch.object(self.manager, 'revoke_users'):
             self.manager.dispatch({'action': 'user_save', 'name': 'ha', 'enabled': True})
             self.manager.dispatch({'action': 'user_delete', 'name': 'ha'})
         self.assertEqual(self.manager.users(), others)

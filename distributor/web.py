@@ -1,10 +1,11 @@
 """LAN-only administration with no login, served by Waitress."""
 import hmac
 import ipaddress
+import json
 import os
 import secrets
 from pathlib import Path
-from flask import Flask, abort, jsonify, request, session
+from flask import Flask, Response, abort, jsonify, request, session
 
 from .config import DATA, read_settings
 from .controller import rpc
@@ -13,7 +14,7 @@ from .controller import rpc
 def create_app(settings, secret_key, backend=rpc):
     root = Path(__file__).parent
     app = Flask(__name__, static_folder=str(root / 'static'), template_folder=str(root / 'templates'))
-    app.config.update(SECRET_KEY=secret_key, MAX_CONTENT_LENGTH=65536,
+    app.config.update(SECRET_KEY=secret_key, MAX_CONTENT_LENGTH=2 * 1024 * 1024 + 65536,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict',
                       SESSION_COOKIE_NAME='ugso_mqtt_session')
     allowed = ipaddress.ip_network(settings['network'])
@@ -66,9 +67,17 @@ def create_app(settings, secret_key, backend=rpc):
     @app.route('/api/change', methods=['POST'])
     def change():
         message = request.get_json()
-        if not isinstance(message, dict) or message.get('action') not in ('settings', 'user_save', 'user_delete', 'backup', 'bridge_save', 'bridge_delete', 'discovery_save'):
+        if not isinstance(message, dict) or message.get('action') not in ('settings', 'user_save', 'user_delete', 'backup', 'bridge_save', 'bridge_delete', 'discovery_save', 'import_preview', 'config_import'):
             abort(400)
+        if message['action'] not in ('import_preview', 'config_import') and request.content_length and request.content_length > 65536:
+            abort(413)
         return jsonify(backend(message))
+
+    @app.route('/api/export', methods=['POST'])
+    def export():
+        result = backend({'action': 'config_export'})
+        return Response(json.dumps(result, ensure_ascii=False, indent=2) + '\n', content_type='application/json; charset=utf-8',
+                        headers={'Content-Disposition': 'attachment; filename="ugso-mqtt-settings.json"'})
 
     @app.errorhandler(ValueError)
     def invalid(exc):
@@ -91,7 +100,7 @@ def main():
             stream.write(secrets.token_hex(32))
     settings = read_settings()
     serve(create_app(settings, secret_path.read_text()), host=settings['bind'], port=settings['web_port'],
-          threads=4, max_request_body_size=65536, clear_untrusted_proxy_headers=True,
+          threads=4, max_request_body_size=2 * 1024 * 1024 + 65536, clear_untrusted_proxy_headers=True,
           channel_timeout=30, connection_limit=32, ident='UGSo MQTT')
 
 

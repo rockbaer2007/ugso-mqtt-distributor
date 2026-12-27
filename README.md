@@ -1,4 +1,4 @@
-# UGSo MQTT Verteiler 0.1.5
+# UGSo MQTT Verteiler 0.1.6
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
@@ -13,7 +13,9 @@ Die automatischen MQTT-Prüfungen verwenden eigene Testdaten auf isolierten Loop
 - Keine anonyme MQTT-Anmeldung und kein vorgegebenes Standardpasswort.
 - Webverwaltung ohne Anmeldung, gebunden an eine feste private IPv4-Adresse und ein freigegebenes internes IPv4-Netz.
 - Automatische Konfigurationssicherung vor Änderungen; Rücknahme bei fehlgeschlagenem Broker-Neustart.
-- Drei eigene systemd-Dienste, getrennt von einer eventuell vorhandenen Mosquitto-Installation.
+- Drei eigene Basisdienste und ein unabhängiger systemd-Dienst pro MQTT-Ziel, getrennt von einer eventuell vorhandenen Mosquitto-Installation.
+- Benutzer ohne zentralen Neustart nachladen; nur betroffene Clients gezielt trennen. Zieländerungen betreffen nur den jeweiligen Zieldienst.
+- JSON-Einstellungsexport und geprüfter Import mit Vorschau, Sicherung und Erhalt vorhandener IDs.
 - Bis zu 20 ausgehende MQTT-Zielverbindungen mit eigener IP, Port, Benutzer und Passwort; mindestens vier Ziele unabhängig konfigurierbar.
 - MQTT 3.1.1 oder MQTT 5 je Ausgang auswählbar. Der zentrale Broker unterstützt beide Protokolle unabhängig davon.
 - Daten-Topics je Ausgang und separate Auswahl „HA-Discovery weiterleiten“; Vorlage ioBroker schaltet Discovery standardmäßig aus.
@@ -32,8 +34,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.5/ugso-mqtt-distributor-0.1.5.tar.gz
-wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.5/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.6/ugso-mqtt-distributor-0.1.6.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.6/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -42,8 +44,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.5.tar.gz
-cd ugso-mqtt-distributor-0.1.5
+tar -xzf ugso-mqtt-distributor-0.1.6.tar.gz
+cd ugso-mqtt-distributor-0.1.6
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 
@@ -105,11 +107,11 @@ stat/#
 cmnd/#
 ```
 
-Diese Bereiche werden mit QoS 1 in beide Richtungen weitergeleitet, einschließlich Steuerbefehlen innerhalb dieser Bereiche. Weitere oder neu angelegte Basis-Topics müssen ergänzt werden. Die voreingestellte Zeile `zigbee2mqtt/#` passt nur zu einer Instanz mit genau diesem Basis-Topic.
+Diese Bereiche werden mit höchstens QoS 1 weitergeleitet. Bei aktivierter Option „Zigbee-Rückweg auf Steuerbefehle begrenzen“ laufen Zigbee-Zustände nur vom Verteiler zum Ziel. Zurück erlaubt sind `/set`, `/get` sowie `/bridge/request/...`, auch bei Gerätenamen mit Schrägstrichen. So überschreiben alte Statusmeldungen eines Zielbrokers keine aktuellen Zustände. Erkannt werden vollständige Basisfilter wie `zigbee2mqtt/#`, `zigbee_garten/#` und `z2m/#`; für abweichende oder globale Filter wird keine automatische Zigbee-Einschränkung behauptet. Andere Datenbereiche bleiben bidirektional. Weitere oder neu angelegte Basis-Topics müssen ergänzt werden.
 
 **Ein Topicfilter erzeugt keine Nachrichten und keinen neuen Pfad.** Er benennt auch keine bestehenden Topics um. `zigbee2mqtt100/verteiler/#` passt beispielsweise auf ein tatsächlich gesendetes Topic `zigbee2mqtt100/verteiler/zaehlerstand`. Das gesendete Topic enthält selbst kein `#`. Für alle Nachrichten unter der Basis `zigbee2mqtt100` wäre der Filter `zigbee2mqtt100/#` passend. Topic-Namen sind groß-/kleinschreibungssensitiv; im MQTT Explorer wird ein Pfad erst durch empfangene Nachrichten sichtbar. Eine bestätigte Zielverbindung allein belegt noch keine zu diesem Filter passende Nachricht.
 
-**HA-Discovery weiterleiten** ergänzt den vollständigen Discovery-Bereich (Standard `homeassistant/#`). Für ioBroker ausschalten, wenn nicht benötigt. Bei ausgeschalteter Discovery werden Filter wie `#`, `+/#` oder andere Filter, die Discovery einschließen würden, abgewiesen. Soll mit Discovery alles weitergeleitet werden, ist `#` als Datenfilter möglich. Ohne Discovery müssen explizite Datenbereiche gewählt werden; es gibt keinen stillschweigenden „alles außer Discovery“-Filter. Bereits an einem Ziel gespeicherte Discovery-Nachrichten werden nicht gelöscht.
+**HA-Discovery weiterleiten** sendet den vollständigen Discovery-Bereich (Standard `homeassistant/#`) nur zum Ziel. Zurück ist lediglich dessen neue, nicht gespeicherte `homeassistant/status`-Meldung erlaubt. Fremde Discovery-Konfiguration wird nicht zurückimportiert. Für ioBroker Discovery ausschalten, wenn nicht benötigt. Bei ausgeschalteter Discovery werden Filter wie `#`, `+/#` oder andere Filter, die Discovery einschließen würden, abgewiesen. Bereits am Ziel gespeicherte Discovery-Nachrichten werden nicht gelöscht. Beim Wiederverbinden werden gespeicherte Zigbee-Steuerbefehle verworfen; neue Befehle sollten immer ohne Retain gesendet werden.
 
 Mosquitto-Zielbroker werden empfohlen. Keine zusätzliche Gegenbrücke oder weitere Schleifen zwischen denselben Brokern anlegen. Doppelte Zieladresse/Port und eine Verbindung zum eigenen Verteiler-Endpunkt werden abgewiesen. Jeder Ausgang bekommt eine dauerhafte eigene Client-ID. MQTT 5 muss am gewählten Ziel unterstützt werden; die Auswahl ändert nicht automatisch dessen Protokollunterstützung.
 
@@ -129,7 +131,15 @@ Automatische Web-Sicherungen enthalten bis zu sieben Konfigurationsdateien, eins
 
 Für ein Update das neue Archiv separat entpacken und `sudo bash install.sh` ausführen. Bestehende Einstellungen und Passwörter bleiben erhalten; erneut übergebene Erstinstallationsparameter überschreiben sie nicht. Vorhandene App und Konfiguration werden vorher archiviert. Bei fehlgeschlagenem Dienststart wird, soweit vorhanden, der vorherige Programmverweis mit seinen Dienstdateien zurückgestellt. Schlägt auch dies fehl, sind die Sicherungen lokal wiederherzustellen. Unterbrochene Dateisystemschreibvorgänge nach einem Stromausfall erfordern gegebenenfalls ebenfalls manuelle Wiederherstellung.
 
-Port-, Benutzer- und Zieländerungen starten nur den eigenen Broker neu, damit alte Verbindungen wirklich getrennt werden. Clients müssen automatische Wiederverbindung unterstützen. Beim Ändern des Web-Ports öffnet die Oberfläche nach wenigen Sekunden die neue Adresse.
+Ab 0.1.6 laden Benutzeränderungen die Passwortdatei per SIGHUP nach. Bei Deaktivierung, Entfernen oder Passwortwechsel trennt der Controller ausschließlich die anhand aktueller Anmeldeprotokolle und TCP-Sockets zugeordneten Clients (`ss -K`). Fehlt eine vollständige Zuordnung oder unterstützt das System die gezielte Trennung nicht, wird die Änderung zurückgenommen; es gibt keinen automatischen globalen Neustart als Ersatz. Unveränderte Benutzer und Zielverbindungen bleiben verbunden. Der Linux-Kernel muss die Socket-Trennung unterstützen und dem root-Controller NET_ADMIN erlauben.
+
+Jedes Ziel läuft als eigener Dienst `ugso-mqtt-target@<Ziel-ID>.service`. Nur geänderte Ziele werden neu verbunden; eine reine Namensänderung benötigt keine neue Sitzung. Nur die Änderung des zentralen MQTT-Ports startet den Broker neu. Der Web-Port startet nur den Webdienst neu. Beim Installieren dieses Architekturupdates werden die Dienste einmal neu gestartet; spätere normale Änderungen sind getrennt.
+
+### Einstellungen exportieren und importieren
+
+Unter „Sicherung, Export und Import“ lädt **Einstellungen exportieren** eine JSON-Datei herunter. Sie enthält Servereinstellungen, Benutzer mit Mosquitto-Passworthashes, Zielzugangsdaten und Discovery-Zuordnungen mit ihren IDs. Sie enthält keine MQTT-Messwerte, Broker-Persistenz oder internen Statuszugänge. **Die Datei enthält unverschlüsselte Zielpasswörter und Passworthashes: vertraulich und geschützt aufbewahren.** Der Download benötigt dieselbe LAN-, Origin- und CSRF-Prüfung wie Änderungen und wird nicht gecacht.
+
+Datei auswählen, **Import prüfen**, die Vorschau lesen und anschließend **Import übernehmen**. Vor der Übernahme wird automatisch gesichert. Gleiche Benutzernamen und Ziel-/Discovery-IDs werden aktualisiert; zusätzliche vorhandene Einträge bleiben erhalten. Die lokale IP und Netzwerkfreigabe werden nicht importiert. Abweichende Discovery-Installations-IDs werden bei vorhandenen Werten abgewiesen, um Entitäts-IDs zu erhalten. Vorhandene lokale Messwerte bleiben unverändert. Eine unveränderte Exportdatei wieder zu importieren startet keine Verbindungen neu. Wurde die Konfiguration seit der Vorschau geändert, muss erneut geprüft werden. Der Export ersetzt kein vollständiges Pi-Backup.
 
 ## Status und Abschalten
 
@@ -139,7 +149,7 @@ journalctl -u ugso-mqtt-broker -u ugso-mqtt-controller -u ugso-mqtt-web --since 
 sudo bash uninstall.sh
 ```
 
-`uninstall.sh` deaktiviert ausschließlich die drei UGSo-Dienste. Programme, Einstellungen, MQTT-Persistenz, Benutzer und Sicherungen bleiben erhalten. Andere Mosquitto-Dienste werden nicht verändert.
+`uninstall.sh` deaktiviert ausschließlich die UGSo-Basisdienste und deren Zieldienste. Programme, Einstellungen, MQTT-Persistenz, Benutzer und Sicherungen bleiben erhalten. Andere Mosquitto-Dienste werden nicht verändert.
 
 ## Prüfungen
 

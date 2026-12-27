@@ -42,9 +42,12 @@ def username(value):
 
 def bridge(value):
     keys = {'name', 'host', 'port', 'username', 'enabled', 'discovery', 'discovery_prefix', 'protocol', 'topics'}
-    if not isinstance(value, dict) or set(value) != keys:
+    if not isinstance(value, dict) or not keys <= set(value) or set(value) - keys - {'zigbee_safe'}:
         raise ValueError('Ungültige Zieleinstellungen.')
     result = dict(value)
+    result['zigbee_safe'] = value.get('zigbee_safe', True)
+    if type(result['zigbee_safe']) is not bool:
+        raise ValueError('Zigbee2MQTT-Rückweg muss ein Wahrheitswert sein.')
     if not isinstance(value['name'], str) or not 1 <= len(value['name'].strip()) <= 80 or any(ord(c) < 32 for c in value['name']):
         raise ValueError('Zielname: 1–80 Zeichen.')
     try:

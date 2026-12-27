@@ -1,5 +1,18 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.6 – getrennte Zieldienste und Einstellungsübertragung
+
+Lokale Prüfung: 88 Python-Prüfungen unter Windows erfolgreich; sechs Linux-Prüfungen werden dort übersprungen. Der Node-Oberflächentest ist erfolgreich. Die Linux-CI prüft zusätzlich echte MQTT-5-/3.1.1-Verbindungen und die gezielte Trennung an isolierten Loopback-Brokern.
+
+- Ein unveränderter Export kann ohne Broker-Neustart, Passwort-Nachladen, Client-Trennung oder Zielneustart importiert werden. IDs, Passwort-Hashes und vorhandene lokale Messwerte bleiben erhalten.
+- Import-Vorschau schreibt keine Einstellungen. Übernahme erfordert einen zur geprüften Datei und zum aktuellen Konfigurationsstand passenden Token; geänderte Einstellungen erfordern eine neue Vorschau. Zusätzliche vorhandene Einträge bleiben erhalten.
+- Manipulierte Hashes, Ziel-/Discovery-IDs, fremde Discovery-Besitzlisten und nicht unterstützte Felder werden abgewiesen. Vorhandene Discovery-Installations-IDs werden nicht ersetzt. Fehlgeschlagene Übernahme stellt Konfiguration und Discovery-Zuordnungen zurück.
+- Export ist nur als POST mit LAN-, Host-, Origin- und CSRF-Prüfung erreichbar, wird als JSON-Download angeboten und nicht gecacht. Er enthält notwendige Zielpasswörter und Benutzer-Hashes; private Messwerte und interne Statuszugänge fehlen.
+- Benutzer-Deaktivierung lädt nur die Passwortdatei nach und trennt nur zugeordnete Clients. Fehlende Zuordnung nimmt die Änderung zurück. Zieländerung startet nur den betroffenen Zieldienst; reine Namensänderung benötigt keine neue Sitzung.
+- Neue isolierte Linux-Prüfung: alte Offline-/Discovery-Meldungen bleiben am Ziel; neue Zustände laufen weiter zum Ziel; synthetische Befehle funktionieren zurück, auch bei Namen mit Schrägstrichen. MQTT 5 und MQTT 3.1.1 werden verwendet. Ein einzelner Zielneustart lässt die anderen Sitzungen und Brokerprozesse bestehen.
+
+Die Installation und Prüfung auf dem tatsächlichen Pi sind noch offen. Keine Geräteschaltung wird durch diese Tests ausgelöst; die Linux-Tests verwenden ausschließlich eigene Loopback-Broker und Testtopics. Private Einstellungen und Originalmesswerte werden nicht veröffentlicht.
+
 ## Version 0.1.5 – ioBroker-Quelle und Discovery je Wert
 
 27.12.2026: 74 Python-Prüfungen auf einem Raspberry Pi 4 mit Debian Trixie/aarch64 erfolgreich, einschließlich vier isolierter Linux-Integrationstests. Unter Windows 70 erfolgreich und vier Linux-Tests übersprungen; Node-Oberflächentest ebenfalls erfolgreich. Auch die [Linux-CI mit allen 74 Prüfungen, Node-Test, Syntax und Paketbau](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52111123800) ist erfolgreich.

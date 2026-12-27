@@ -27,6 +27,10 @@ class BridgeTests(unittest.TestCase):
         self.restart = patch.object(self.manager, 'restart_broker')
         self.restart.start()
         self.addCleanup(self.restart.stop)
+        for name in ('restart_target', 'stop_target', 'reload_broker', 'revoke_users'):
+            fixture = patch.object(self.manager, name)
+            fixture.start()
+            self.addCleanup(fixture.stop)
 
     def save(self, target=None, ident='', password='remote-secret'):
         self.manager.dispatch({'action': 'bridge_save', 'id': ident, 'bridge': target or TARGET, 'password': password})
@@ -38,21 +42,22 @@ class BridgeTests(unittest.TestCase):
             ids.append(self.save(dict(TARGET, name=f'Target {number}', host=f'192.168.10.{100+number}', discovery=number != 2), password=f'pass-{number}'))
         self.assertEqual(len(set(ids)), 4)
         config = (self.manager.base / 'mosquitto.conf').read_text()
-        self.assertEqual(config.count('connection ugso_'), 4)
-        self.assertEqual(config.count('topic zigbee2mqtt/# both 1'), 4)
-        for number in range(1, 5):
-            self.assertIn(f'remote_password pass-{number}', config)
+        self.assertNotIn('connection ugso_', config)
+        self.assertNotIn('pass-', config)
+        for number, ident in enumerate(ids, 1):
+            target = json.loads((self.manager.base / 'targets' / (ident + '.json')).read_text())
+            self.assertEqual(target['password'], f'pass-{number}')
+            self.assertEqual(target['topics'], ['zigbee2mqtt/#'])
         self.assertEqual(self.manager.users(), self.users)
 
     def test_discovery_topics_are_per_target_and_normal_users_keep_full_rights(self):
         first = self.save()
         second = self.save(dict(TARGET, host='192.168.10.179', name='ioBroker', discovery=False))
         config = (self.manager.base / 'mosquitto.conf').read_text()
-        parts = config.split('connection ')
         for ident, discovery in [(first, True), (second, False)]:
-            section = next(p for p in parts if p.startswith('ugso_' + ident + '\n'))
-            self.assertEqual('topic homeassistant/# both 1' in section, discovery)
-            self.assertIn('topic zigbee2mqtt/# both 1', section)
+            target = json.loads((self.manager.base / 'targets' / (ident + '.json')).read_text())
+            self.assertEqual(target['discovery'], discovery)
+            self.assertEqual(target['topics'], ['zigbee2mqtt/#'])
         self.assertNotIn('acl_file', config)
 
     def test_blank_password_preserves_remote_credentials(self):
@@ -100,12 +105,12 @@ class BridgeTests(unittest.TestCase):
         old = self.manager.bridges()
         self.manager.dispatch({'action': 'user_save', 'name': 'ha', 'enabled': False, 'password': ''})
         self.assertEqual(self.manager.bridges(), old)
-        self.assertIn('remote_clientid ugso-' + ident, (self.manager.base / 'mosquitto.conf').read_text())
+        self.assertTrue((self.manager.base / 'targets' / (ident + '.json')).exists())
 
     def test_failed_restart_restores_all_bridge_files(self):
         ident = self.save()
         before = {p.name: p.read_bytes() for p in self.manager.base.iterdir() if p.is_file()}
-        with patch.object(self.manager, 'restart_broker', side_effect=[RuntimeError(), None]):
+        with patch.object(self.manager, 'restart_target', side_effect=[RuntimeError(), None]):
             with self.assertRaises(RuntimeError):
                 self.save(dict(TARGET, discovery=False), ident, '')
         self.assertEqual({name: (self.manager.base / name).read_bytes() for name in before}, before)
@@ -143,8 +148,8 @@ class BridgeTests(unittest.TestCase):
             self.save(dict(TARGET, discovery=False, topics=['#']))
         self.save(dict(TARGET, topics=['#', 'zigbee2mqtt/#']))
         config = (self.manager.base / 'mosquitto.conf').read_text()
-        self.assertIn('topic # both 1', config)
-        self.assertNotIn('topic zigbee2mqtt/# both 1', config)
+        self.assertNotIn('connection ugso_', config)
+        self.assertIn('#', next(iter(self.manager.bridges().values()))['topics'])
 
     def test_discovery_intersection_checks_nested_prefixes_and_wildcards(self):
         for topic in ['#', '+/#', 'homeassistant/#', 'homeassistant', 'homeassistant/+/config']:
@@ -157,7 +162,7 @@ class BridgeTests(unittest.TestCase):
 
     def test_mqtt5_rendering(self):
         self.save(dict(TARGET, protocol='mqttv50'))
-        self.assertIn('bridge_protocol_version mqttv50', (self.manager.base / 'mosquitto.conf').read_text())
+        self.assertEqual(next(iter(self.manager.bridges().values()))['protocol'], 'mqttv50')
 
 
 if __name__ == '__main__':

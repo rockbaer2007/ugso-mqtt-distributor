@@ -1,0 +1,23 @@
+[Unit]
+Description=UGSo MQTT Distributor - Target %i
+After=network-online.target ugso-mqtt-broker.service
+Requires=ugso-mqtt-broker.service
+PartOf=ugso-mqtt-broker.service
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=mosquitto
+Group=mosquitto
+WorkingDirectory=/opt/ugso-mqtt-distributor/current
+ExecStart=/usr/bin/python3 -m distributor.target %i
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_UNIX
