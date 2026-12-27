@@ -1,5 +1,6 @@
 """Three disposable loopback brokers: real discovery filtering and return path."""
 import os
+import json
 import shutil
 import socket
 import subprocess
@@ -9,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from distributor.config import render
+from distributor.bridge_status import BridgeStatusMonitor
 from test_linux_broker import AVAILABLE
 
 
@@ -18,6 +20,7 @@ class BridgeIntegrationTests(unittest.TestCase):
         import pwd
         processes = []
         logs = []
+        monitor = None
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             sockets = [socket.socket() for _ in range(3)]
@@ -92,6 +95,26 @@ class BridgeIntegrationTests(unittest.TestCase):
                 config = hub / 'mosquitto.conf'
                 config.write_text(config_text + f'\nuser {current_user}\n')
                 start(config, ports[0])
+                (hub / 'status-client').mkdir(mode=0o700)
+                (hub / 'status.json').write_text(json.dumps({'username': 'user0', 'client_id': 'ugso-test-status'}))
+                (hub / 'status-client' / 'mosquitto_sub').write_text('-u user0\n-P dummy-password-0\n')
+                (hub / 'status-client' / 'mosquitto_sub').chmod(0o600)
+                monitor = BridgeStatusMonitor(hub)
+                settings['bind'] = '127.0.0.1'
+                inventory = {'available': True, 'invocation': 'a' * 32,
+                             'users': {'user0': [{'client_id': 'ugso-test-status'}]}}
+
+                def expect_status(key, status):
+                    last = None
+                    for _ in range(60):
+                        last = monitor.snapshot(settings, inventory, targets, True)
+                        if last[key]['connection_status'] == status:
+                            return
+                        time.sleep(0.1)
+                    self.fail(f'Bridge status did not converge: {last}')
+
+                for key in identifiers:
+                    expect_status(key, 'connected')
                 for key in identifiers:
                     read(0, f'ugso/distributor/bridges/{key}/state', b'1')
                 for topic, value in [('ugso-test/device/state', 'state-value'), ('homeassistant/sensor/ugso-test/config', 'discovery-value')]:
@@ -109,7 +132,14 @@ class BridgeIntegrationTests(unittest.TestCase):
                 denied = client('mosquitto_sub', 0, 'homeassistant/sensor/remote-only/config', '-C', '1', '-W', '2')
                 self.assertNotEqual(denied.returncode, 0)
                 self.assertEqual(denied.stdout, b'')
+                # Disconnect the second real target broker. Local subscription stays
+                # alive, so the zero must come from the bridge's own notification.
+                processes[1].terminate()
+                processes[1].wait(timeout=8)
+                expect_status(identifiers[1], 'disconnected')
             finally:
+                if monitor:
+                    monitor.close()
                 for process in reversed(processes):
                     if process.poll() is None:
                         process.terminate()

@@ -17,10 +17,11 @@ from pathlib import Path
 
 from .config import BASE, DATA, SOCKET, atomic, bridge, password, read_settings, render, username, validate
 from .connections import ConnectionMonitor, user_connection
+from .bridge_status import BridgeStatusMonitor
 
 BROKER = 'ugso-mqtt-broker.service'
 WEB = 'ugso-mqtt-web.service'
-FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json')
+FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'status.json', 'status-client/mosquitto_sub')
 MAX_MESSAGE = 2 * 1024 * 1024
 
 
@@ -39,6 +40,7 @@ class Controller:
         self.lock = threading.Lock()
         self.web_restart_pending = False
         self.monitor = ConnectionMonitor()
+        self.bridge_monitor = BridgeStatusMonitor(self.base)
 
     def users(self):
         return json.loads((self.base / 'users.json').read_text(encoding='utf-8'))
@@ -46,6 +48,18 @@ class Controller:
     def bridges(self):
         path = self.base / 'bridges.json'
         return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+
+    def ensure_status_identity(self):
+        path = self.base / 'status.json'
+        if path.exists():
+            return
+        token = secrets.token_hex(12)
+        name, secret = 'ugso_status_' + token, secrets.token_hex(32)
+        if name in self.users():
+            raise ValueError('Interne Status-ID kollidiert. Bitte erneut versuchen.')
+        identity = {'username': name, 'password': secret, 'hash': self.hash_password(name, secret),
+                    'client_id': 'ugso-status-' + token}
+        atomic(path, json.dumps(identity) + '\n')
 
     def backup(self):
         self.backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -82,6 +96,13 @@ class Controller:
         atomic(self.base / 'users.json', json.dumps(users, indent=2) + '\n')
         atomic(self.base / 'bridges.json', json.dumps(bridges, ensure_ascii=False, indent=2) + '\n')
         lines = [f'{username(name)}:{entry["hash"]}\n' for name, entry in sorted(users.items()) if entry['enabled']]
+        if (self.base / 'status.json').exists():
+            identity = json.loads((self.base / 'status.json').read_text(encoding='utf-8'))
+            lines += [f"{identity['username']}:{identity['hash']}\n"]
+            directory = self.base / 'status-client'
+            directory.mkdir(mode=0o700, exist_ok=True)
+            os.chmod(directory, 0o700)
+            atomic(directory / 'mosquitto_sub', f"-u {identity['username']}\n-P {identity['password']}\n")
         atomic(self.base / 'passwords', ''.join(lines), 0o640, self.gid, uid=self.uid)
         atomic(self.base / 'mosquitto.conf', config, 0o640, self.gid)
 
@@ -108,6 +129,7 @@ class Controller:
 
     def apply(self, settings, users, bridges=None):
         self.monitor.invalidate()
+        self.bridge_monitor.close()
         old_settings, old_users, old_bridges = read_settings(self.base), self.users(), self.bridges()
         bridges = old_bridges if bridges is None else bridges
         render(settings, self.base, bridges=bridges)
@@ -151,11 +173,13 @@ class Controller:
                 except RuntimeError:
                     active = False
                 connections = self.monitor.snapshot(settings, active)
+                bridges = self.bridges()
+                targets = self.bridge_monitor.snapshot(settings, connections, bridges, active)
                 return {'settings': settings, 'active': active,
-                        'connections': {k: v for k, v in connections.items() if k != 'users'},
+                        'connections': {k: v for k, v in connections.items() if k not in ('users', 'invocation')},
                         'users': [{'name': k, 'enabled': v['enabled'], **user_connection(k, connections)} for k, v in sorted(self.users().items())],
                         'bridges': [{'id': key, **{k: v for k, v in value.items() if k != 'password'},
-                                     'password_set': bool(value.get('password'))} for key, value in sorted(self.bridges().items())]}
+                                     **targets[key], 'password_set': bool(value.get('password'))} for key, value in sorted(bridges.items())]}
             if action == 'backup':
                 return {'backup': self.backup(), 'message': 'Konfigurationssicherung erstellt.'}
             if self.web_restart_pending:
@@ -168,6 +192,10 @@ class Controller:
                 return self.apply(candidate, users)
             if action == 'user_save':
                 name = username(message.get('name'))
+                if (self.base / 'status.json').exists():
+                    identity = json.loads((self.base / 'status.json').read_text(encoding='utf-8'))
+                    if name == identity['username']:
+                        raise ValueError('Dieser interne Benutzer ist für die Statusanzeige reserviert.')
                 if name not in users and len(users) >= 100:
                     raise ValueError('Höchstens 100 MQTT-Zugänge werden unterstützt.')
                 enabled = message.get('enabled')
@@ -262,7 +290,10 @@ def main():
     with socketserver.UnixStreamServer(SOCKET, Handler) as server:
         os.chown(SOCKET, 0, web_gid)
         os.chmod(SOCKET, 0o660)
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        finally:
+            manager.bridge_monitor.close()
 
 
 if __name__ == '__main__':

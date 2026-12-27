@@ -53,8 +53,8 @@ async function load() {
     const title = document.createElement('strong'); title.textContent = `${target.name} · ${target.host}:${target.port}`;
     const details = document.createElement('p'); details.className = 'muted';
     details.textContent = `${target.enabled ? 'Verbindung aktiviert' : 'Deaktiviert'} · ${target.protocol === 'mqttv50' ? 'MQTT 5' : 'MQTT 3.1.1'} · HA-Discovery ${target.discovery ? 'Ein' : 'Aus'} · Beide Richtungen · Benutzer ${target.username} · Topics: ${target.topics.join(', ')}`;
-    const note = document.createElement('p'); note.className = 'muted';
-    note.textContent = 'Aktiviert ist keine Verbindungsbestätigung. Empfang am Ziel oder Brokerprotokoll prüfen.';
+    const note = document.createElement('p'); note.className = 'connection-status'; note.dataset.bridgeId = target.id;
+    bridgeBadge(note, target);
     text.append(title, details, note);
     const actions = document.createElement('div'); actions.className = 'actions';
     const edit = document.createElement('button'); edit.textContent = 'Bearbeiten';
@@ -63,6 +63,12 @@ async function load() {
     remove.addEventListener('click', () => { if (confirm(`Ausgang „${target.name}“ entfernen? Bereits weitergeleitete Daten am Ziel bleiben erhalten.`)) change({action: 'bridge_delete', id: target.id}); });
     actions.append(edit, remove); row.append(text, actions); bridges.append(row);
   }
+}
+function bridgeBadge(node, target) {
+  const status = target?.connection_status || 'unknown';
+  node.dataset.status = status;
+  node.textContent = ({connected: '● Verbunden · MQTT-Anmeldung bestätigt', disconnected: '○ Nicht verbunden',
+    disabled: '○ Zielverbindung deaktiviert', unknown: '? Verbindungsstatus unbekannt'})[status] || '? Verbindungsstatus unbekannt';
 }
 function connectionBadge(node, user) {
   const status = user?.connection_status || 'unknown';
@@ -89,9 +95,11 @@ async function pollConnections() {
     el('dot').classList.toggle('active', current.active);
     connectionTime(current.connections);
     document.querySelectorAll('[data-mqtt-user]').forEach(node => connectionBadge(node, current.users.find(user => user.name === node.dataset.mqttUser)));
+    document.querySelectorAll('[data-bridge-id]').forEach(node => bridgeBadge(node, current.bridges.find(target => target.id === node.dataset.bridgeId)));
   } catch (error) {
     connectionTime(null);
     document.querySelectorAll('[data-mqtt-user]').forEach(node => connectionBadge(node, null));
+    document.querySelectorAll('[data-bridge-id]').forEach(node => bridgeBadge(node, null));
   } finally { polling = false; }
 }
 function editBridge(target) {

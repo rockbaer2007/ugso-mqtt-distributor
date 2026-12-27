@@ -103,6 +103,7 @@ class ConnectionMonitor:
                 invocation = self.command(['/usr/bin/systemctl', 'show', BROKER, '--property=InvocationID', '--value']).strip()
                 if not re.fullmatch(r'[a-f0-9]{32}', invocation):
                     raise ValueError('Keine aktive Broker-Instanz.')
+                result['invocation'] = invocation
                 journal = self.command(['/usr/bin/journalctl', '--no-pager', '--output=json', '--output-fields=MESSAGE',
                                         '-n', '5000', f'_SYSTEMD_INVOCATION_ID={invocation}'])
                 sockets = self.command(['/usr/bin/ss', '-H', '-4', '-nt', 'state', 'established',

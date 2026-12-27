@@ -21,14 +21,17 @@ test('live status updates preserve form drafts and replace stale online status a
     settings: {name: 'Saved name', bind: '192.168.10.8', network: '192.168.10.0/24', mqtt_port: 1883, web_port: 8080},
     users: [{name: 'garage', enabled: true, connection_status: 'connected', connection_count: 2,
       connection_count_complete: true, clients: [{client_id: '<img src=x>', address: '192.168.10.20'}]}],
-    bridges: [], connections: {available: true, complete: true, updated_at: '2026-12-27T12:00:00Z'}
+    bridges: [{id: 'a'.repeat(24), name: 'Test target', host: '192.168.10.197', port: 1883,
+      username: 'mqtt', enabled: true, discovery: true, protocol: 'mqttv50', topics: ['zigbee2mqtt/#'],
+      connection_status: 'connected'}], connections: {available: true, complete: true, updated_at: '2026-12-27T12:00:00Z'}
   };
   const context = vm.createContext({
     document: {
       visibilityState: 'visible', addEventListener() {},
       getElementById: id => { assert.ok(elements.has(id), `Missing UI element: ${id}`); return elements.get(id); },
       createElement: () => new Element(),
-      querySelectorAll: selector => selector === '[data-mqtt-user]' ? all.filter(x => x.dataset.mqttUser) : []
+      querySelectorAll: selector => selector === '[data-mqtt-user]' ? all.filter(x => x.dataset.mqttUser)
+        : selector === '[data-bridge-id]' ? all.filter(x => x.dataset.bridgeId) : []
     },
     fetch: async () => { if (failing) throw new Error('offline'); return {ok: true, json: async () => JSON.parse(JSON.stringify(response))}; },
     setInterval() {}, setTimeout() {}, URL, location: {hostname: '192.168.10.8'}, confirm: () => false
@@ -39,16 +42,21 @@ test('live status updates preserve form drafts and replace stale online status a
   assert.equal(badge.dataset.status, 'connected');
   assert.match(badge.textContent, /2 Clients/);
   assert.match(badge.textContent, /<img src=x>/); // Rendered as textContent, never parsed as HTML.
+  const bridgeBadge = all.find(x => x.dataset.bridgeId);
+  assert.equal(bridgeBadge.dataset.status, 'connected');
   elements.get('server-name').value = 'Unsaved server draft';
   elements.get('bridge-host').value = '192.168.10.197';
   response.users[0].connection_status = 'disconnected';
   response.users[0].clients = [];
+  response.bridges[0].connection_status = 'disconnected';
   await context.pollConnections();
   assert.equal(badge.dataset.status, 'disconnected');
+  assert.equal(bridgeBadge.dataset.status, 'disconnected');
   assert.equal(elements.get('server-name').value, 'Unsaved server draft');
   assert.equal(elements.get('bridge-host').value, '192.168.10.197');
   failing = true;
   await context.pollConnections();
   assert.equal(badge.dataset.status, 'unknown');
   assert.match(badge.textContent, /unbekannt/);
+  assert.equal(bridgeBadge.dataset.status, 'unknown');
 });

@@ -22,6 +22,7 @@ def main():
             raise SystemExit('Unvollständige bestehende Konfiguration; Sicherung manuell prüfen.')
         manager = Controller(gid=grp.getgrnam('mosquitto').gr_gid, uid=pwd.getpwnam('mosquitto').pw_uid)
         # Installer already archived the old configuration. Preserve every account and target.
+        manager.ensure_status_identity()
         manager.write(settings, manager.users(), manager.bridges())
         print(f"Vorhandene Konfiguration erhalten: http://{settings['bind']}:{settings['web_port']}/")
         return
@@ -36,6 +37,8 @@ def main():
         manager.port_available(settings['bind'], port)
     BASE.mkdir(mode=0o755, parents=True, exist_ok=True)
     os.chmod(BASE, 0o755)
+    manager.write(settings, {})
+    manager.ensure_status_identity()
     manager.write(settings, {})
     print(f"Konfiguration erstellt: http://{settings['bind']}:{settings['web_port']}/")
 
