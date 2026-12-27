@@ -2,7 +2,7 @@
 
 ## Version 0.1.5 – ioBroker-Quelle und Discovery je Wert
 
-27.12.2026: 74 Python-Prüfungen auf einem Raspberry Pi 4 mit Debian Trixie/aarch64 erfolgreich, einschließlich vier isolierter Linux-Integrationstests. Unter Windows 70 erfolgreich und vier Linux-Tests übersprungen; Node-Oberflächentest ebenfalls erfolgreich.
+27.12.2026: 74 Python-Prüfungen auf einem Raspberry Pi 4 mit Debian Trixie/aarch64 erfolgreich, einschließlich vier isolierter Linux-Integrationstests. Unter Windows 70 erfolgreich und vier Linux-Tests übersprungen; Node-Oberflächentest ebenfalls erfolgreich. Auch die [Linux-CI mit allen 74 Prüfungen, Node-Test, Syntax und Paketbau](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52111123800) ist erfolgreich.
 
 - Frische private Sicherung von Konfiguration und Programmstand vor der Installation. Vorher-/Nachher-Vergleich bestätigt unveränderte Servereinstellungen, vorhandene Benutzer/Passwort-Hashes und Zielverbindungen/IDs. Ein bestehender Testbenutzer wurde anschließend ausdrücklich als ioBroker-Quelle vorbereitet; andere Benutzer blieben unverändert.
 - Alle drei installierten Dienste aktiv; der neue Discovery-Dienst verbindet sich authentifiziert mit dem lokalen Broker. Die vorhandene ausgehende Zielverbindung wurde wieder als verbunden bestätigt.
