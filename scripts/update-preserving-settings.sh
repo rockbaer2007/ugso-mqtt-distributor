@@ -4,8 +4,9 @@ set -Eeuo pipefail
 umask 077
 [[ $EUID -eq 0 ]] || { echo 'Bitte mit sudo bash ausführen.' >&2; exit 1; }
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+version=$(tr -d '\r\n' < "$source_dir/VERSION")
 [[ -f /opt/ugso-mqtt-distributor/.managed ]] || { echo 'Keine verwaltete Installation gefunden.' >&2; exit 1; }
-backup_dir="/var/backups/ugso-mqtt-distributor/before-0.1.6-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+backup_dir="/var/backups/ugso-mqtt-distributor/before-$version-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 install -d -m 0700 "$backup_dir"
 tar -czf "$backup_dir/config-and-app.tar.gz" -C / etc/ugso-mqtt-distributor opt/ugso-mqtt-distributor
 python3 - "$backup_dir/before.json" <<'PY'
@@ -58,4 +59,4 @@ print(f'MQTT-Ziele verbunden: {connected}/{enabled}. Einstellungen, Benutzer und
 if connected != enabled:
     raise SystemExit('Ein Ziel ist nicht verbunden. Zugang/Erreichbarkeit lokal prüfen; keine Geräte geschaltet.')
 PY
-echo 'Update und Prüfungen abgeschlossen. Weboberfläche neu laden; Version 0.1.6.'
+echo "Update und Prüfungen abgeschlossen. Weboberfläche neu laden; Version $version."

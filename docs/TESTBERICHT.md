@@ -1,5 +1,13 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.7 – vollständige gespeicherte Nachrichtenmengen
+
+Die zusätzliche End-to-End-Prüfung nach dem Update 0.1.6 zeigte: Der zentrale Broker hatte aktuelle Online-Zustände, während am HA-Ziel ältere Offline-Zustände gespeichert waren. Nach einer neuen HA-Online-Meldung wurden die echten Quellzustände erneut übertragen; keine Gerätebefehle wurden gesendet. Ein neuer isolierter Lasttest reproduzierte den Verlust bei voller Paho-Versandwarteschlange. Die bisherigen kleinen Tests waren hierfür nicht ausreichend.
+
+0.1.7 ergänzt eine FIFO-Zwischenablage mit erneutem Versand, ohne MQTT-Netzwerk-Callbacks zu blockieren. Der neue Test verlangt die vollständige Rücklesung von 120 gespeicherten Werten bei auf zwei Nachrichten begrenzter Zielwarteschlange und nur einem gleichzeitig unbestätigten Paket, jeweils über MQTT 5 und MQTT 3.1.1. Ein weiterer Test prüft Reihenfolge und Speicher-/Anzahlbegrenzung. Zusätzlich wird unter Linux Paho 2.1.0 geprüft.
+
+Die Auslieferung von 0.1.7 und die anschließende Pi-Prüfung sind noch offen.
+
 ## Version 0.1.6 – getrennte Zieldienste und Einstellungsübertragung
 
 Lokale Prüfung: 88 Python-Prüfungen unter Windows erfolgreich; sechs Linux-Prüfungen werden dort übersprungen. Der Node-Oberflächentest ist erfolgreich. Die [Linux-CI](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52138854101) ist ebenfalls erfolgreich: 93 Prüfungen unter dem normalen CI-Benutzer und der zusätzliche root-Test zur gezielten Socket-Trennung. Echte MQTT-5-/3.1.1-Verbindungen und die Trennung wurden ausschließlich an isolierten Loopback-Brokern geprüft.
@@ -11,7 +19,7 @@ Lokale Prüfung: 88 Python-Prüfungen unter Windows erfolgreich; sechs Linux-Pr�
 - Benutzer-Deaktivierung lädt nur die Passwortdatei nach und trennt nur zugeordnete Clients. Fehlende Zuordnung nimmt die Änderung zurück. Zieländerung startet nur den betroffenen Zieldienst; reine Namensänderung benötigt keine neue Sitzung.
 - Neue isolierte Linux-Prüfung: alte Offline-/Discovery-Meldungen bleiben am Ziel; neue Zustände laufen weiter zum Ziel; synthetische Befehle funktionieren zurück, auch bei Namen mit Schrägstrichen. MQTT 5 und MQTT 3.1.1 werden verwendet. Ein einzelner Zielneustart lässt die anderen Sitzungen und Brokerprozesse bestehen.
 
-Die Installation und Prüfung auf dem tatsächlichen Pi sind noch offen. Keine Geräteschaltung wird durch diese Tests ausgelöst; die Linux-Tests verwenden ausschließlich eigene Loopback-Broker und Testtopics. Private Einstellungen und Originalmesswerte werden nicht veröffentlicht.
+Auf dem tatsächlichen Pi ist 0.1.6 installiert. Export, Vorschau und unveränderter Import wurden erfolgreich geprüft. Ein eigener temporärer Benutzer wurde angemeldet und gezielt deaktiviert; die sechs vorher bestehenden TCP-Verbindungen und beide MQTT-Ziele blieben verbunden. Der Testbenutzer wurde entfernt. Der Export war vor/nach diesem Test identisch. Server-, Benutzer- und Zielkonfigurationen samt IDs stimmen mit der Sicherung vor dem Update überein. Das Problem mit großen gespeicherten Nachrichtenmengen ist separat unter 0.1.7 dokumentiert. Keine Geräte wurden geschaltet. Private Einstellungen und Originalmesswerte werden nicht veröffentlicht.
 
 ## Version 0.1.5 – ioBroker-Quelle und Discovery je Wert
 

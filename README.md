@@ -1,4 +1,4 @@
-# UGSo MQTT Verteiler 0.1.6
+# UGSo MQTT Verteiler 0.1.7
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
@@ -34,8 +34,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.6/ugso-mqtt-distributor-0.1.6.tar.gz
-wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.6/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.7/ugso-mqtt-distributor-0.1.7.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.7/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -44,8 +44,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.6.tar.gz
-cd ugso-mqtt-distributor-0.1.6
+tar -xzf ugso-mqtt-distributor-0.1.7.tar.gz
+cd ugso-mqtt-distributor-0.1.7
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 
@@ -140,6 +140,14 @@ Jedes Ziel läuft als eigener Dienst `ugso-mqtt-target@<Ziel-ID>.service`. Nur g
 Unter „Sicherung, Export und Import“ lädt **Einstellungen exportieren** eine JSON-Datei herunter. Sie enthält Servereinstellungen, Benutzer mit Mosquitto-Passworthashes, Zielzugangsdaten und Discovery-Zuordnungen mit ihren IDs. Sie enthält keine MQTT-Messwerte, Broker-Persistenz oder internen Statuszugänge. **Die Datei enthält unverschlüsselte Zielpasswörter und Passworthashes: vertraulich und geschützt aufbewahren.** Der Download benötigt dieselbe LAN-, Origin- und CSRF-Prüfung wie Änderungen und wird nicht gecacht.
 
 Datei auswählen, **Import prüfen**, die Vorschau lesen und anschließend **Import übernehmen**. Vor der Übernahme wird automatisch gesichert. Gleiche Benutzernamen und Ziel-/Discovery-IDs werden aktualisiert; zusätzliche vorhandene Einträge bleiben erhalten. Die lokale IP und Netzwerkfreigabe werden nicht importiert. Abweichende Discovery-Installations-IDs werden bei vorhandenen Werten abgewiesen, um Entitäts-IDs zu erhalten. Vorhandene lokale Messwerte bleiben unverändert. Eine unveränderte Exportdatei wieder zu importieren startet keine Verbindungen neu. Wurde die Konfiguration seit der Vorschau geändert, muss erneut geprüft werden. Der Export ersetzt kein vollständiges Pi-Backup.
+
+### Gespeicherte Meldungen beim Verbinden (0.1.7)
+
+0.1.6 konnte bei voller Paho-Versandwarteschlange Teile einer großen gespeicherten MQTT-Menge verwerfen. Dadurch konnten Geräte trotz bestätigter Zielverbindung in HA nicht verfügbar bleiben. 0.1.7 verwendet eine getrennte, begrenzte Zwischenablage und versucht den Versand erneut, sobald die Warteschlange Platz hat. MQTT-Netzwerk-Callbacks warten nicht gegenseitig aufeinander. Die Zwischenablage ist je Richtung auf 4096 Nachrichten und 16 MiB begrenzt. Bei Überlast wird ausschließlich der eigene Zieldienst neu aufgebaut; die zentrale Verbindung bleibt bestehen. Gespeicherte Zustände werden beim Wiederverbinden erneut gelesen.
+
+Ein zusätzlicher Test spielt 120 gespeicherte Werte in Ziele mit absichtlich auf zwei Nachrichten begrenzter Paho-Warteschlange und nur einer gleichzeitig unbestätigten Nachricht ein. Er muss alle Werte über MQTT 5 und MQTT 3.1.1 erhalten. Der Fehler wurde mit 0.1.6 reproduziert; die normalen kleinen Brokerprüfungen hatten diesen Lastfall nicht erfasst. Zusätzliche Linux-Prüfungen verwenden Paho 2.1.0 wie Debian Trixie.
+
+Für ein bestehendes System kann `sudo bash scripts/update-preserving-settings.sh` nach Download und Prüfsummenprüfung des Archivs verwendet werden. Es sichert zuerst Programm und Einstellungen, installiert, führt isolierte Loopback-Tests aus und prüft anschließend unveränderten Export/Import sowie vorhandene Zielverbindungen. Es aktiviert keine Benutzer oder ioBroker-Skripte und sendet keine Gerätebefehle.
 
 ## Status und Abschalten
 

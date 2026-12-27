@@ -22,7 +22,7 @@ jobs:
         run: |
           bash -n install.sh
           bash -n uninstall.sh
-          bash -n scripts/update-0.1.6-and-check.sh
+          bash -n scripts/update-preserving-settings.sh
           node --check distributor/static/app.js
           node --test tests/frontend.test.cjs
           node --check examples/zigbee2mqtt-keller/zigbee2mqtt-keller-json.js
