@@ -23,6 +23,16 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 
 ## Installation
 
+Direkt von GitHub herunterladen:
+
+```bash
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.0/ugso-mqtt-distributor-0.1.0.tar.gz
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.0/SHA256SUMS.txt
+sha256sum --ignore-missing -c SHA256SUMS.txt
+```
+
+Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter [GitHub Releases](https://github.com/rockbaer2007/ugso-mqtt-distributor/releases) verfügbar, einschließlich ZIP.
+
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
