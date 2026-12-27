@@ -6,7 +6,11 @@ Die zusätzliche End-to-End-Prüfung nach dem Update 0.1.6 zeigte: Der zentrale 
 
 0.1.7 ergänzt eine FIFO-Zwischenablage mit erneutem Versand, ohne MQTT-Netzwerk-Callbacks zu blockieren. Der neue Test verlangt die vollständige Rücklesung von 120 gespeicherten Werten bei auf zwei Nachrichten begrenzter Zielwarteschlange und nur einem gleichzeitig unbestätigten Paket, jeweils über MQTT 5 und MQTT 3.1.1. Ein weiterer Test prüft Reihenfolge und Speicher-/Anzahlbegrenzung. Zusätzlich wird unter Linux Paho 2.1.0 geprüft.
 
-Die Auslieferung von 0.1.7 und die anschließende Pi-Prüfung sind noch offen.
+0.1.7 ist ausgeliefert und auf dem Raspberry Pi installiert. [Linux-CI](https://github.com/rockbaer2007/ugso-mqtt-distributor/actions/runs/52140823456): 94 erfolgreiche Prüfungen plus separater root-Test sowie erneut 94 Prüfungen mit Paho 2.1.0; Node-Oberflächentest, Syntax und Paketbau erfolgreich. Auf Windows 89 erfolgreich und sechs Linux-Prüfungen übersprungen. Das Update-/Prüfskript auf dem Pi wurde erfolgreich abgeschlossen, einschließlich aller 95 Python-Prüfungen, Konfigurationserhalt und unverändertem Export/Import ohne Broker-/Zielneustart.
+
+Nach dem Update blieben beide Ziele verbunden. Die automatische Wiederherstellung wurde ohne weitere manuelle HA-Online-Meldung bestätigt: 402 geprüfte Haus-, 40 Garten- und 90 Keller-Entitäten waren nicht mehr `unavailable`. Bereits unbekannte optionale Werte wurden nicht künstlich gesetzt. Im anschließenden passiven Beobachtungsfenster änderten sich zehn Haus- und vier Keller-Zustände in HA. In ioBroker kamen bei allen vier Datenbereichen neue Zeitstempel an; drei Bereiche lieferten auch neue Werte. Alle verglichenen ioBroker-IDs blieben unverändert. Dies ist ein kurzer Nachtest, kein neuer Langzeitnachweis für jeden Sensor.
+
+Ein eigener MQTT-Testbenutzer wurde unter 0.1.7 erneut angemeldet und gezielt deaktiviert. Alle sechs vorher bestehenden TCP-Verbindungen und beide Ziele blieben verbunden; der Testbenutzer wurde entfernt. Der Konfigurationsexport war vor/nach diesem Test identisch. Keine Geräte wurden geschaltet. Private Originalmesswerte und Zugangsdaten bleiben außerhalb dieses Berichts.
 
 ## Version 0.1.6 – getrennte Zieldienste und Einstellungsübertragung
 
