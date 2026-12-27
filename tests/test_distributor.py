@@ -42,7 +42,7 @@ class ConfigTests(unittest.TestCase):
         self.assertIn('allow_anonymous false', config)
         self.assertIn('listener 1883 192.168.10.8', config)
         self.assertIn('persistence true', config)
-        self.assertIn('acl_file', config)
+        self.assertNotIn('acl_file', config)
         self.assertNotIn('0.0.0.0', config)
 
 
@@ -58,7 +58,7 @@ class ControllerTests(unittest.TestCase):
     def test_backup_contains_only_config_and_no_clear_password(self):
         name = self.manager.backup()
         with tarfile.open(self.manager.backup_dir / name) as archive:
-            self.assertEqual(set(archive.getnames()), {'settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'acl'})
+            self.assertEqual(set(archive.getnames()), {'settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json'})
 
     def test_blank_password_preserves_existing_hash(self):
         with patch.object(self.manager, 'restart_broker'), patch.object(self.manager, 'hash_password') as hashing:

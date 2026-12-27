@@ -8,7 +8,7 @@ import time
 import unittest
 from pathlib import Path
 
-from distributor.config import render, render_acl
+from distributor.config import render
 from test_linux_broker import AVAILABLE
 
 
@@ -75,12 +75,12 @@ class BridgeIntegrationTests(unittest.TestCase):
                 hub.mkdir()
                 (hub / 'data' / 'broker').mkdir(parents=True)
                 identifiers = ['a' * 24, 'b' * 24]
-                entries = {'user0': 'dummy-password-0', **{f'ugso_bridge_{key}': 'dummy-internal-pass' for key in identifiers}}
+                entries = {'user0': 'dummy-password-0'}
                 hashes = hashed(hub / 'passwords', entries)
                 targets = {key: {'name': f'Target {index}', 'host': '192.168.10.197', 'port': ports[index],
                                 'username': f'user{index}', 'password': f'dummy-password-{index}',
-                                'local_password': 'dummy-internal-pass', 'local_hash': hashes[f'ugso_bridge_{key}'],
-                                'enabled': True, 'discovery': index == 1, 'discovery_prefix': 'homeassistant'}
+                                'enabled': True, 'discovery': index == 1, 'discovery_prefix': 'homeassistant',
+                                'topics': ['ugso-test/#'], 'protocol': 'mqttv50' if index == 1 else 'mqttv311'}
                            for index, key in enumerate(identifiers, 1)}
                 settings = {'name': 'Isolated test', 'bind': '192.168.10.8', 'network': '192.168.10.0/24',
                             'mqtt_port': ports[0], 'web_port': 8080 if ports[0] != 8080 else 8081}
@@ -89,7 +89,6 @@ class BridgeIntegrationTests(unittest.TestCase):
                 # generated fixture addresses to keep this integration test on loopback.
                 config_text = config_text.replace(f"listener {ports[0]} 192.168.10.8", f"listener {ports[0]} 127.0.0.1")
                 config_text = config_text.replace('address 192.168.10.197:', 'address 127.0.0.1:')
-                (hub / 'acl').write_text(render_acl({'user0': {'enabled': True}}, targets))
                 config = hub / 'mosquitto.conf'
                 config.write_text(config_text + f'\nuser {current_user}\n')
                 start(config, ports[0])

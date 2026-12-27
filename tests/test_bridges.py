@@ -4,12 +4,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from distributor.config import bridge, read_settings, render_acl
+from distributor.config import bridge, read_settings, overlaps_discovery
 from distributor.controller import Controller
 from test_distributor import SETTINGS
 
 TARGET = {'name': 'Home Assistant', 'host': '192.168.10.197', 'port': 1883, 'username': 'mqtt',
-          'enabled': True, 'discovery': True, 'discovery_prefix': 'homeassistant'}
+          'enabled': True, 'discovery': True, 'discovery_prefix': 'homeassistant',
+          'protocol': 'mqttv311', 'topics': ['zigbee2mqtt/#']}
 
 
 class BridgeTests(unittest.TestCase):
@@ -38,29 +39,28 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(len(set(ids)), 4)
         config = (self.manager.base / 'mosquitto.conf').read_text()
         self.assertEqual(config.count('connection ugso_'), 4)
-        self.assertEqual(config.count('topic # both 1'), 4)
+        self.assertEqual(config.count('topic zigbee2mqtt/# both 1'), 4)
         for number in range(1, 5):
             self.assertIn(f'remote_password pass-{number}', config)
         self.assertEqual(self.manager.users(), self.users)
 
-    def test_discovery_acl_is_per_target_and_normal_users_keep_full_rights(self):
+    def test_discovery_topics_are_per_target_and_normal_users_keep_full_rights(self):
         first = self.save()
         second = self.save(dict(TARGET, host='192.168.10.179', name='ioBroker', discovery=False))
-        acl = (self.manager.base / 'acl').read_text()
-        parts = acl.split('user ')
-        for ident, deny in [(first, False), (second, True)]:
-            section = next(p for p in parts if p.startswith('ugso_bridge_' + ident + '\n'))
-            self.assertEqual('topic deny homeassistant/#' in section, deny)
-            self.assertIn('topic readwrite #', section)
-        self.assertIn('user ha\ntopic readwrite #\ntopic read $SYS/#', acl)
+        config = (self.manager.base / 'mosquitto.conf').read_text()
+        parts = config.split('connection ')
+        for ident, discovery in [(first, True), (second, False)]:
+            section = next(p for p in parts if p.startswith('ugso_' + ident + '\n'))
+            self.assertEqual('topic homeassistant/# both 1' in section, discovery)
+            self.assertIn('topic zigbee2mqtt/# both 1', section)
+        self.assertNotIn('acl_file', config)
 
-    def test_blank_password_preserves_remote_and_local_credentials(self):
+    def test_blank_password_preserves_remote_credentials(self):
         ident = self.save()
         old = self.manager.bridges()[ident]
         self.save(dict(TARGET, name='Changed', discovery=False), ident, '')
         new = self.manager.bridges()[ident]
-        for field in ('password', 'local_password', 'local_hash'):
-            self.assertEqual(new[field], old[field])
+        self.assertEqual(new['password'], old['password'])
 
     def test_credentials_not_in_state(self):
         self.save()
@@ -129,15 +129,35 @@ class BridgeTests(unittest.TestCase):
 
     def test_legacy_config_upgrade_preserves_users(self):
         (self.manager.base / 'bridges.json').unlink()
-        (self.manager.base / 'acl').unlink()
         self.manager.write(read_settings(self.manager.base), self.manager.users(), self.manager.bridges())
         self.assertEqual(self.manager.users(), self.users)
         self.assertEqual(self.manager.bridges(), {})
-        self.assertIn('topic readwrite #', (self.manager.base / 'acl').read_text())
+        self.assertNotIn('acl_file', (self.manager.base / 'mosquitto.conf').read_text())
 
     def test_custom_discovery_prefix(self):
         self.save(dict(TARGET, discovery=False, discovery_prefix='my/ha'))
-        self.assertIn('topic deny my/ha/#', (self.manager.base / 'acl').read_text())
+        self.assertNotIn('topic my/ha/#', (self.manager.base / 'mosquitto.conf').read_text())
+
+    def test_global_wildcard_requires_discovery_enabled(self):
+        with self.assertRaises(ValueError):
+            self.save(dict(TARGET, discovery=False, topics=['#']))
+        self.save(dict(TARGET, topics=['#', 'zigbee2mqtt/#']))
+        config = (self.manager.base / 'mosquitto.conf').read_text()
+        self.assertIn('topic # both 1', config)
+        self.assertNotIn('topic zigbee2mqtt/# both 1', config)
+
+    def test_discovery_intersection_checks_nested_prefixes_and_wildcards(self):
+        for topic in ['#', '+/#', 'homeassistant/#', 'homeassistant', 'homeassistant/+/config']:
+            self.assertTrue(overlaps_discovery(topic, 'homeassistant'), topic)
+        for topic in ['tele/#', 'homeassistant_other/#', 'zigbee2mqtt/+/set']:
+            self.assertFalse(overlaps_discovery(topic, 'homeassistant'), topic)
+        self.assertTrue(overlaps_discovery('custom/+/#', 'custom/ha'))
+        self.assertFalse(overlaps_discovery('custom', 'custom/ha'))
+        self.assertFalse(overlaps_discovery('custom/other/#', 'custom/ha'))
+
+    def test_mqtt5_rendering(self):
+        self.save(dict(TARGET, protocol='mqttv50'))
+        self.assertIn('bridge_protocol_version mqttv50', (self.manager.base / 'mosquitto.conf').read_text())
 
 
 if __name__ == '__main__':

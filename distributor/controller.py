@@ -15,11 +15,11 @@ import threading
 import time
 from pathlib import Path
 
-from .config import BASE, DATA, SOCKET, atomic, bridge, password, read_settings, render, render_acl, username, validate
+from .config import BASE, DATA, SOCKET, atomic, bridge, password, read_settings, render, username, validate
 
 BROKER = 'ugso-mqtt-broker.service'
 WEB = 'ugso-mqtt-web.service'
-FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json', 'acl')
+FILES = ('settings.json', 'users.json', 'passwords', 'mosquitto.conf', 'bridges.json')
 MAX_MESSAGE = 65536
 
 
@@ -79,9 +79,7 @@ class Controller:
         atomic(self.base / 'users.json', json.dumps(users, indent=2) + '\n')
         atomic(self.base / 'bridges.json', json.dumps(bridges, ensure_ascii=False, indent=2) + '\n')
         lines = [f'{username(name)}:{entry["hash"]}\n' for name, entry in sorted(users.items()) if entry['enabled']]
-        lines += [f'ugso_bridge_{ident}:{entry["local_hash"]}\n' for ident, entry in sorted(bridges.items()) if entry['enabled']]
         atomic(self.base / 'passwords', ''.join(lines), 0o640, self.gid)
-        atomic(self.base / 'acl', render_acl(users, bridges), 0o640, self.gid)
         atomic(self.base / 'mosquitto.conf', config, 0o640, self.gid)
 
     def port_available(self, address, port):
@@ -149,7 +147,7 @@ class Controller:
                     active = False
                 return {'settings': settings, 'active': active,
                         'users': [{'name': k, 'enabled': v['enabled']} for k, v in sorted(self.users().items())],
-                        'bridges': [{'id': key, **{k: v for k, v in value.items() if k not in ('password', 'local_password', 'local_hash')},
+                        'bridges': [{'id': key, **{k: v for k, v in value.items() if k != 'password'},
                                      'password_set': bool(value.get('password'))} for key, value in sorted(self.bridges().items())]}
             if action == 'backup':
                 return {'backup': self.backup(), 'message': 'Konfigurationssicherung erstellt.'}
@@ -163,8 +161,6 @@ class Controller:
                 return self.apply(candidate, users)
             if action == 'user_save':
                 name = username(message.get('name'))
-                if name.startswith('ugso_bridge_'):
-                    raise ValueError('Dieser Benutzerpräfix ist für interne Zielverbindungen reserviert.')
                 if name not in users and len(users) >= 100:
                     raise ValueError('Höchstens 100 MQTT-Zugänge werden unterstützt.')
                 enabled = message.get('enabled')
@@ -205,12 +201,7 @@ class Controller:
                         raise ValueError('Für neue oder geänderte Zugangsdaten das Zielpasswort erneut eingeben.')
                     if not ident:
                         ident = secrets.token_hex(12)
-                        if f'ugso_bridge_{ident}' in users:
-                            raise ValueError('Interne Benutzer-ID kollidiert. Bitte erneut speichern.')
-                    local_password = old['local_password'] if old else secrets.token_hex(24)
-                    local_hash = old['local_hash'] if old else self.hash_password(f'ugso_bridge_{ident}', local_password)
-                    bridges[ident] = {**value, 'password': secret or old['password'],
-                                      'local_password': local_password, 'local_hash': local_hash}
+                    bridges[ident] = {**value, 'password': secret or old['password']}
                 return self.apply(settings, users, bridges)
             if action == 'user_delete':
                 name = username(message.get('name'))

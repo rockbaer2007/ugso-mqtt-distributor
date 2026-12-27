@@ -47,7 +47,7 @@ async function load() {
     const text = document.createElement('div');
     const title = document.createElement('strong'); title.textContent = `${target.name} · ${target.host}:${target.port}`;
     const details = document.createElement('p'); details.className = 'muted';
-    details.textContent = `${target.enabled ? 'Verbindung aktiviert' : 'Deaktiviert'} · HA-Discovery ${target.discovery ? 'Ein' : 'Aus'} · Beide Richtungen · Benutzer ${target.username}`;
+    details.textContent = `${target.enabled ? 'Verbindung aktiviert' : 'Deaktiviert'} · ${target.protocol === 'mqttv50' ? 'MQTT 5' : 'MQTT 3.1.1'} · HA-Discovery ${target.discovery ? 'Ein' : 'Aus'} · Beide Richtungen · Benutzer ${target.username} · Topics: ${target.topics.join(', ')}`;
     const note = document.createElement('p'); note.className = 'muted';
     note.textContent = 'Aktiviert ist keine Verbindungsbestätigung. Empfang am Ziel oder Brokerprotokoll prüfen.';
     text.append(title, details, note);
@@ -70,6 +70,8 @@ function editBridge(target) {
   el('bridge-enabled').checked = target?.enabled ?? true;
   el('bridge-discovery').checked = target?.discovery ?? true;
   el('bridge-prefix').value = target?.discovery_prefix || 'homeassistant';
+  el('bridge-topics').value = (target?.topics || ['zigbee2mqtt/#']).join('\n');
+  el('bridge-protocol').value = target?.protocol || 'mqttv311';
   el('bridge-preset').value = target ? 'other' : 'ha';
   el('bridge-editor').scrollIntoView({behavior: 'smooth', block: 'start'});
   el('bridge-name').focus({preventScroll: true});
@@ -108,7 +110,8 @@ el('bridge-form').addEventListener('submit', event => {
   change({action: 'bridge_save', id: el('bridge-id').value, password: el('bridge-password').value,
     bridge: {name: el('bridge-name').value, host: el('bridge-host').value, port: Number(el('bridge-port').value),
       username: el('bridge-user').value, enabled: el('bridge-enabled').checked,
-      discovery: el('bridge-discovery').checked, discovery_prefix: el('bridge-prefix').value}});
+      discovery: el('bridge-discovery').checked, discovery_prefix: el('bridge-prefix').value,
+      protocol: el('bridge-protocol').value, topics: el('bridge-topics').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean)}});
 });
 el('refresh').addEventListener('click', async () => { setBusy(true); try { await load(); status('Aktualisiert.'); } catch (error) { status(error.message, true); } finally { setBusy(false); } });
 load().then(() => status('Bereit.')).catch(error => status(error.message, true));

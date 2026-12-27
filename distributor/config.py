@@ -41,7 +41,7 @@ def username(value):
 
 
 def bridge(value):
-    keys = {'name', 'host', 'port', 'username', 'enabled', 'discovery', 'discovery_prefix'}
+    keys = {'name', 'host', 'port', 'username', 'enabled', 'discovery', 'discovery_prefix', 'protocol', 'topics'}
     if not isinstance(value, dict) or set(value) != keys:
         raise ValueError('Ungültige Zieleinstellungen.')
     result = dict(value)
@@ -61,8 +61,34 @@ def bridge(value):
     prefix = value['discovery_prefix']
     if not isinstance(prefix, str) or not re.fullmatch(r'[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*', prefix) or len(prefix) > 128:
         raise ValueError('Discovery-Präfix ohne Platzhalter, Leerzeichen oder abschließenden Schrägstrich angeben.')
+    if value['protocol'] not in ('mqttv311', 'mqttv50'):
+        raise ValueError('MQTT 3.1.1 oder MQTT 5 auswählen.')
+    topics = value['topics']
+    if not isinstance(topics, list) or not 1 <= len(topics) <= 40:
+        raise ValueError('1–40 Daten-Topics angeben, je eines pro Zeile.')
+    for topic in topics:
+        if not isinstance(topic, str) or not 1 <= len(topic) <= 256 or any(c.isspace() or ord(c) < 33 or c in '\\"' for c in topic):
+            raise ValueError('Topics ohne Leerraum, Anführungszeichen oder Steuerzeichen angeben.')
+        parts = topic.split('/')
+        if any(('+' in part and part != '+') or ('#' in part and (part != '#' or index != len(parts)-1)) for index, part in enumerate(parts)):
+            raise ValueError('Ungültiger MQTT-Topicfilter.')
+        if not value['discovery'] and overlaps_discovery(topic, prefix):
+            raise ValueError('Discovery aus: konkrete Daten-Topics wie zigbee2mqtt/# angeben. Ein globaler Filter würde Discovery einschließen.')
     result.update(name=value['name'].strip(), host=str(address))
+    result['topics'] = list(dict.fromkeys(topics))
     return result
+
+
+def overlaps_discovery(topic, prefix):
+    parts, root = topic.split('/'), prefix.split('/')
+    for index, level in enumerate(root):
+        if index >= len(parts):
+            return False
+        if parts[index] == '#':
+            return True
+        if parts[index] not in ('+', level):
+            return False
+    return True
 
 
 def password(value):
@@ -105,7 +131,6 @@ def render(settings, base=BASE, data=DATA, bridges=None):
         f"listener {settings['mqtt_port']} {settings['bind']}",
         'allow_anonymous false',
         f'password_file {base}/passwords',
-        f'acl_file {base}/acl',
         'persistence true',
         f'persistence_location {data}/broker/',
         'autosave_interval 60',
@@ -117,7 +142,7 @@ def render(settings, base=BASE, data=DATA, bridges=None):
         ''
     ]
     for ident, entry in sorted((bridges or {}).items()):
-        public = bridge({key: entry[key] for key in ('name', 'host', 'port', 'username', 'enabled', 'discovery', 'discovery_prefix')})
+        public = bridge({key: entry[key] for key in ('name', 'host', 'port', 'username', 'enabled', 'discovery', 'discovery_prefix', 'protocol', 'topics')})
         if not re.fullmatch(r'[a-f0-9]{24}', ident):
             raise ValueError('Ungültige Ziel-ID.')
         if public['host'] == settings['bind'] and public['port'] == settings['mqtt_port']:
@@ -129,11 +154,9 @@ def render(settings, base=BASE, data=DATA, bridges=None):
             f"address {public['host']}:{public['port']}",
             f'remote_clientid ugso-{ident}',
             f'local_clientid ugso-local-{ident}',
-            f'local_username ugso_bridge_{ident}',
-            f"local_password {entry['local_password']}",
             f"remote_username {public['username']}",
             f"remote_password {entry['password']}",
-            'bridge_protocol_version mqttv311',
+            f"bridge_protocol_version {public['protocol']}",
             'try_private true',
             'cleansession true',
             'start_type automatic',
@@ -141,22 +164,11 @@ def render(settings, base=BASE, data=DATA, bridges=None):
             'notifications true',
             'notifications_local_only true',
             f'notification_topic ugso/distributor/bridges/{ident}/state',
-            'topic # both 1',
-            '',
         ]
+        topics = public['topics']
+        if '#' in topics:
+            topics = ['#']
+        elif public['discovery']:
+            topics = list(dict.fromkeys([*topics, public['discovery_prefix'] + '/#']))
+        lines += [f'topic {topic} both 1' for topic in topics] + ['']
     return '\n'.join(lines)
-
-
-def render_acl(users, bridges):
-    lines = ['# Managed topic permissions. Regular users retain full access.']
-    for name, entry in sorted(users.items()):
-        if entry['enabled']:
-            lines += [f'user {username(name)}', 'topic readwrite #', 'topic read $SYS/#', '']
-    for ident, entry in sorted(bridges.items()):
-        if entry['enabled']:
-            lines += [f'user ugso_bridge_{ident}', 'topic readwrite #']
-            if not entry['discovery']:
-                # Deny has precedence over the broad read/write rule, in both directions.
-                lines += [f"topic deny {entry['discovery_prefix']}/#"]
-            lines += ['']
-    return '\n'.join(lines) + '\n'
