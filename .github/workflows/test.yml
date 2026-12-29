@@ -23,8 +23,11 @@ jobs:
           bash -n install.sh
           bash -n uninstall.sh
           bash -n scripts/update-preserving-settings.sh
+          bash -n scripts/install-mqttui.sh
+          bash -n scripts/update-mqttui-graphics.sh
           node --check distributor/static/app.js
-          node --test tests/frontend.test.cjs
+          node --check distributor/static/mqttui-graph.js
+          node --test tests/frontend.test.cjs tests/mqttui-graph.test.cjs
           node --check examples/zigbee2mqtt-keller/zigbee2mqtt-keller-json.js
           node --test examples/zigbee2mqtt-keller/test.cjs
           /usr/bin/python3 -m compileall -q distributor tests scripts

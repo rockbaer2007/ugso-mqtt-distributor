@@ -99,6 +99,8 @@ python3 -m venv "$release/venv"
 "$release/venv/bin/python" -m pip install --disable-pip-version-check -r "$release/vendor/requirements.txt"
 "$release/venv/bin/python" -m pip check
 cp "$source_dir/distributor/mqttui_runtime.py" "$release/runtime/"
+install -d -m 0755 "$release/runtime/mqttui-assets"
+cp "$source_dir/distributor/static/"mqttui-graph.* "$release/runtime/mqttui-assets/"
 chmod -R a+rX "$release"
 # Store a separate new MQTT account, preserving all pre-existing users and IDs.
 python3 "$source_dir/scripts/setup-mqttui.py"
@@ -107,7 +109,7 @@ install -m 0644 "$source_dir/systemd/ugso-mqttui.service" /etc/systemd/system/ug
 
 # Only replace the distributor web program; running controller and targets retain
 # their unchanged code and MQTT sessions. The normal installer remains separate.
-web_release="/opt/ugso-mqtt-distributor/releases/0.1.8-webui-$stamp"
+web_release="/opt/ugso-mqtt-distributor/releases/$(cat "$source_dir/VERSION")-webui-$stamp"
 install -d -m 0755 "$web_release"
 cp -R "$source_dir/distributor" "$web_release/"
 find "$web_release" -type d -exec chmod 0755 {} +

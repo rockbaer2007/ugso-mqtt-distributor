@@ -1,5 +1,23 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.9 – lesbare Message-Flow-Grafik
+
+Die ursprüngliche Pulsanimation erhöhte die aktuelle Knotengröße bei jeder Meldung.
+Überlappende Rücksetztimer konnten diese Größe dauerhaft anwachsen lassen. Der UGSo-Wrapper
+setzt jetzt feste Größen und verwendet höchstens einen gemeinsamen Animationstimer. Er verhindert
+außerdem die doppelte Initialisierung des Root-Elements. Die Upstream-Dateien bleiben unverändert.
+
+Lokale Prüfung: 95 Python-Prüfungen erfolgreich, sechs Linux-Prüfungen unter Windows übersprungen;
+vier Node-Prüfungen erfolgreich, darunter 3.000 synthetische Topics und 10.000 schnelle Meldungen.
+Der Smoke-Test mit der festgelegten MQTTUI-Version prüft die eingebundenen Assets, die Reihenfolge
+der Skripte und den weiterhin wirksamen LAN-/Origin-Schutz ohne reale MQTT-Verbindung.
+Im lokalen Chrome-Test wurden Dialog, Übernehmen, Topic-Filter und Erhalt der Einstellungen nach
+Neuladen geprüft. Es wurden ausschließlich synthetische Topics verwendet und keine Gerätebefehle gesendet.
+
+Das separate Grafik-Update sichert den Wrapper, Einstellungen und UI-Daten. Es startet nur MQTTUI;
+danach prüft es unveränderte Prozess-IDs von Broker und Zielen sowie erhaltene Konfiguration.
+Die Ausführung dieses Updates auf dem Pi und die anschließende Live-Sichtprüfung stehen noch aus.
+
 ## Version 0.1.7 – vollständige gespeicherte Nachrichtenmengen
 
 Die zusätzliche End-to-End-Prüfung nach dem Update 0.1.6 zeigte: Der zentrale Broker hatte aktuelle Online-Zustände, während am HA-Ziel ältere Offline-Zustände gespeichert waren. Nach einer neuen HA-Online-Meldung wurden die echten Quellzustände erneut übertragen; keine Gerätebefehle wurden gesendet. Ein neuer isolierter Lasttest reproduzierte den Verlust bei voller Paho-Versandwarteschlange. Die bisherigen kleinen Tests waren hierfür nicht ausreichend.

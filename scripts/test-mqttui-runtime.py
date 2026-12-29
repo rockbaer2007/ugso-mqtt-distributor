@@ -26,12 +26,26 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
     with patch('mqttui.mqtt_client.init_mqtt') as init_mqtt:
         app = runtime.build_app(str(path), str(vendor), str(root))
     assert init_mqtt.call_count == 1
+    if '--preview' in sys.argv:
+        @app.after_request
+        def demo_topics(response):
+            from flask import request, jsonify
+            if request.path == '/api/v1/topics':
+                return jsonify(status='success', data={'topics': [
+                    {'topic': f'demo/device{i}/state', 'count': 1} for i in range(150)]})
+            return response
     client = app.test_client()
     kwargs = dict(base_url='http://192.168.10.8:8088', environ_base={'REMOTE_ADDR': '192.168.10.20'})
     page = client.get('/', **kwargs)
     assert page.status_code == 200, page.status_code
     assert b'MQTT' in page.data and b'login-form' not in page.data
     assert config['mqtt_password'].encode() not in page.data
+    assert b'/ugso-static/mqttui-graph.js' in page.data
+    assert b'x-init="init()"' not in page.data
+    assert page.data.index(b'/static/script.js') < page.data.index(b'/ugso-static/mqttui-graph.js')
+    for asset in ('mqttui-graph.js', 'mqttui-graph.css'):
+        assert client.get('/ugso-static/' + asset, **kwargs).status_code == 200
+    assert client.get('/ugso-static/secrets.json', **kwargs).status_code == 404
     for endpoint in ('/api/v1/topics', '/api/v1/messages', '/api/v1/brokers/', '/api/v1/rules/'):
         response = client.get(endpoint, **kwargs)
         assert response.status_code == 200, (endpoint, response.status_code)
@@ -42,6 +56,10 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
     response = client.post('/api/v1/publish', json={'topic': 'test', 'payload': 'never-sent'}, **kwargs)
     assert response.status_code == 403
     print('Pinned MQTTUI + LAN wrapper: UI, auto-login, four read APIs and denied cross-origin publish OK. No MQTT connection.')
+    if '--preview' in sys.argv:
+        # Local UI review with synthetic topics and no MQTT client.
+        app.wsgi_app = app.wsgi_app.app
+        app.run(host='127.0.0.1', port=4188, debug=False, use_reloader=False)
     from mqttui.extensions import sa
     with app.app_context():
         sa.session.remove()

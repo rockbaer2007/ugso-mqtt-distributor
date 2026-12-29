@@ -1,0 +1,66 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function harness(preferences = {}) {
+  class DataSet {
+    constructor() { this.items = new Map(); }
+    get length() { return this.items.size; }
+    clear() { this.items.clear(); }
+    add(items) { for (const item of items) this.items.set(item.id, {...item}); }
+    get(id) { return this.items.get(id); }
+    update(item) { this.items.set(item.id, {...this.get(item.id), ...item}); }
+  }
+  const timers = new Map();
+  let next = 0;
+  let initializations = 0;
+  const context = {
+    nodes: undefined, edges: undefined, network: undefined, pinnedNodes: new Set(),
+    document: {hidden: false, createElement: () => ({}), getElementById: () => null},
+    localStorage: {getItem: () => JSON.stringify(preferences)},
+    vis: {DataSet, Network: class {setOptions() {} fit() {} on() {}}},
+    setTimeout: fn => { timers.set(++next, fn); return next; },
+    clearTimeout: id => timers.delete(id),
+    fetch: async () => ({json: async () => ({data: {topics: Array.from({length: 3000}, (_, i) => ({topic: 'test/device' + i + '/state'}))}})}),
+  };
+  context.window = context;
+  context.mqttuiApp = () => ({init() { initializations++; context.initNetwork(); }});
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../distributor/static/mqttui-graph.js'), 'utf8'), context);
+  const app = context.mqttuiApp(); app.init(); app.init();
+  return {context, timers, count: () => initializations,
+    flush() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } }};
+}
+
+test('3000 topics stay bounded and initialization runs once', async () => {
+  const h = harness();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.count(), 1);
+  assert.equal(h.context.nodes.length, 400);
+  assert.ok([...h.context.nodes.items.values()].every(node => node.size <= 18));
+  for (let i = 0; i < 10000; i++) h.context.updateNetwork({topic: 'test/device0/state'});
+  assert.equal(h.timers.size, 0, 'disabled animation creates no timers');
+});
+
+test('overlapping pulses never inflate nodes or create unbounded timers', async () => {
+  const h = harness({animation: true, nodeSize: 11, brokerSize: 18});
+  await new Promise(resolve => setImmediate(resolve));
+  for (let i = 0; i < 10000; i++) h.context.updateNetwork({topic: 'test/device0/state'});
+  assert.equal(h.timers.size, 1);
+  assert.equal(h.context.nodes.get('topic:test/device0/state').size, 11);
+  h.flush();
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.context.nodes.get('topic:test/device0/state').borderWidth, 1);
+  assert.equal(h.context.nodes.get('topic:test/device0/state').size, 11);
+});
+
+test('invalid saved sizes are clamped and prefix filters only graph topics', async () => {
+  const h = harness({nodeSize: 99999, maxNodes: 1, prefix: 'other/#'});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.context.nodes.length, 1);
+  h.context.updateNetwork({topic: 'other/sensor'}); h.flush();
+  assert.equal(h.context.nodes.length, 3);
+  assert.equal(h.context.nodes.get('topic:other/sensor').size, 30);
+});

@@ -62,6 +62,27 @@ def build_app(config_path='/etc/ugso-mqttui/config.json', vendor='/opt/ugso-mqtt
     from flask_login import login_user, current_user
 
     app = create_app()
+    from flask import send_from_directory
+    from jinja2 import ChoiceLoader, DictLoader
+
+    # Keep upstream files untouched; add a small, versioned presentation overlay.
+    template = app.jinja_env.loader.get_source(app.jinja_env, 'base.html')[0]
+    template = template.replace(' x-init="init()"', '')
+    template = template.replace('</head>',
+        '<link rel="stylesheet" href="/ugso-static/mqttui-graph.css"></head>')
+    template = template.replace('{% block scripts %}{% endblock %}',
+        '{% block scripts %}{% endblock %}<script src="/ugso-static/mqttui-graph.js"></script>')
+    app.jinja_env.loader = ChoiceLoader([DictLoader({'base.html': template}), app.jinja_env.loader])
+    assets = Path(__file__).parent / 'mqttui-assets'
+    if not assets.is_dir():
+        assets = Path(__file__).parent / 'static'
+
+    @app.get('/ugso-static/<name>')
+    def graph_asset(name):
+        if name not in ('mqttui-graph.css', 'mqttui-graph.js'):
+            return '', 404
+        return send_from_directory(assets, name)
+
     app.config.update(SESSION_COOKIE_NAME='ugso_mqttui', SESSION_COOKIE_HTTPONLY=True,
                       SESSION_COOKIE_SAMESITE='Strict')
 
