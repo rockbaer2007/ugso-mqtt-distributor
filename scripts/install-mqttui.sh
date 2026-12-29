@@ -99,8 +99,10 @@ python3 -m venv "$release/venv"
 "$release/venv/bin/python" -m pip install --disable-pip-version-check -r "$release/vendor/requirements.txt"
 "$release/venv/bin/python" -m pip check
 cp "$source_dir/distributor/mqttui_runtime.py" "$release/runtime/"
+cp "$source_dir/distributor/mqttui_formatter.py" "$release/runtime/"
 install -d -m 0755 "$release/runtime/mqttui-assets"
 cp "$source_dir/distributor/static/"mqttui-graph.* "$release/runtime/mqttui-assets/"
+cp "$source_dir/distributor/static/mqttui-formatter.js" "$release/runtime/mqttui-assets/"
 chmod -R a+rX "$release"
 # Store a separate new MQTT account, preserving all pre-existing users and IDs.
 python3 "$source_dir/scripts/setup-mqttui.py"

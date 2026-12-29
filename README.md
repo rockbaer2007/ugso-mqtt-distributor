@@ -1,4 +1,4 @@
-# UGSo MQTT Verteiler 0.1.12
+# UGSo MQTT Verteiler 0.1.13
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
@@ -25,7 +25,14 @@ Die automatischen MQTT-Prüfungen verwenden eigene Testdaten auf isolierten Loop
 
 ## Pi vorbereiten
 
-### Optionale MQTT-WebUI (0.1.12)
+### Optionale MQTT-WebUI (0.1.13)
+
+Der reparierte **JSON Formatter** steht unter **Plugins** bereit. Er ergänzt eine formatierte
+Anzeige mit Kennzeichnung `json_formatter`; Original-Payload, Topics, Weiterleitungen und IDs
+bleiben unverändert. Kein MQTT-Publish durch diesen Formatter. Bestehende Plugin-Schalter bleiben
+erhalten; ein neuer Eintrag ist zunächst deaktiviert. Aktivierung/Deaktivierung über **Plugins**.
+Ungültige, zu große oder zu tief verschachtelte Daten bleiben unformatiert. Die Verarbeitung erfolgt
+ohne einen neuen Python-Unterprozess für jede Nachricht. Anzeigeergebnisse sind nur kurz im Speicher.
 
 Jede Instanz erhält eine eigene Farbe. Geräte und zugehörige Linien übernehmen diese Farbe;
 eine kompakte Legende zeigt die Zuordnung. Die Farben werden separat im Browser gespeichert,
@@ -86,8 +93,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.12/ugso-mqtt-distributor-0.1.12.tar.gz
-wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.12/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.13/ugso-mqtt-distributor-0.1.13.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.13/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -96,8 +103,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.12.tar.gz
-cd ugso-mqtt-distributor-0.1.12
+tar -xzf ugso-mqtt-distributor-0.1.13.tar.gz
+cd ugso-mqtt-distributor-0.1.13
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 

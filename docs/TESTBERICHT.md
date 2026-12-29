@@ -1,5 +1,26 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.13 – JSON Formatter
+
+Das Upstream-Beispiel lieferte `transform`, während dessen Runner nur `publish` und `log`
+ausführte. Die UGSo-Kompatibilitätsschicht verarbeitet das Formatter-Ergebnis nun als separate
+Anzeige-Metadaten. Original-Payload, Topic, Broker-Zuordnung und Zeitstempel bleiben erhalten.
+Der Formatter veröffentlicht keine MQTT-Nachrichten und startet keinen Unterprozess je Nachricht.
+Ungültige, übergroße oder zu tief verschachtelte Daten bleiben unverändert. Anzeige-Caches sind begrenzt.
+
+Lokale Prüfung: 100 Python-Prüfungen erfolgreich, sechs Linux-Prüfungen lokal übersprungen;
+15 Node-Prüfungen erfolgreich. Der Test mit der festgelegten MQTTUI-Version prüft Plugin zunächst
+aus, temporär ein, Ausgabe und API-Historie, ungültiges JSON, Vorschau, wieder aus sowie unveränderte
+Plugin-ID und UI-Konfiguration. Spy-Prüfungen bestätigen null MQTT-Publish-Aufrufe und null
+Formatter-Unterprozesse. Frontend-Prüfungen decken beide Reihenfolgen von Original-/Formatter-Ereignis
+und die Trennung nach Broker, Payload und Zeitstempel ab. Im lokalen Chrome-Browser wurden Plugin-
+Eintrag, Enable/Disable und die sichtbare Kennzeichnung der formatierten synthetischen Nachricht geprüft.
+
+Der gesicherte WebUI-Updater führt auf dem Pi denselben isolierten Test ohne MQTT-Verbindung aus,
+prüft anschließend die reine Vorschau des laufenden Webdienstes und vergleicht vorhandene UI-Broker,
+Benutzer, Regeln, Plugins und IDs. Ein neuer Formatter-Eintrag ist deaktiviert, bestehende Schalter
+bleiben erhalten. Die tatsächliche Installation und Abschlussprüfung von 0.1.13 auf .167 steht noch aus.
+
 ## Version 0.1.12 – Farben je Instanz
 
 Instanzen, zugeordnete Geräte und Linien teilen sich eine Farbe. Die Farbzuordnung liegt in einem

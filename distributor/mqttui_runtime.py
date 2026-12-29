@@ -57,11 +57,15 @@ def build_app(config_path='/etc/ugso-mqttui/config.json', vendor='/opt/ugso-mqtt
     }
     os.environ.update(env)
     sys.path.insert(0, vendor)
+    sys.path.insert(0, str(Path(__file__).parent))
+    from mqttui_formatter import prepare_runner, install_formatter
+    prepare_runner()
     from mqttui.app import create_app
     from mqttui.models import User
     from flask_login import login_user, current_user
 
     app = create_app()
+    install_formatter(app)
     from flask import send_from_directory
     from jinja2 import ChoiceLoader, DictLoader
 
@@ -71,15 +75,22 @@ def build_app(config_path='/etc/ugso-mqttui/config.json', vendor='/opt/ugso-mqtt
     template = template.replace('</head>',
         '<link rel="stylesheet" href="/ugso-static/mqttui-graph.css"></head>')
     template = template.replace('{% block scripts %}{% endblock %}',
-        '{% block scripts %}{% endblock %}<script src="/ugso-static/mqttui-graph.js"></script>')
-    app.jinja_env.loader = ChoiceLoader([DictLoader({'base.html': template}), app.jinja_env.loader])
+        '{% block scripts %}{% endblock %}<script src="/ugso-static/mqttui-graph.js"></script>'
+        '<script src="/ugso-static/mqttui-formatter.js"></script>')
+    index = app.jinja_env.loader.get_source(app.jinja_env, 'index.html')[0]
+    index = index.replace('x-text="formatPayload(msg.payload)"',
+        'x-text="formatPayload(msg.display_payload ?? msg.payload)"')
+    index = index.replace('<span x-show="msg.retain"',
+        '<span class="text-xs text-emerald-300" x-show="msg.formatted_by" x-text="msg.formatted_by"></span>'
+        '<span x-show="msg.retain"')
+    app.jinja_env.loader = ChoiceLoader([DictLoader({'base.html': template, 'index.html': index}), app.jinja_env.loader])
     assets = Path(__file__).parent / 'mqttui-assets'
     if not assets.is_dir():
         assets = Path(__file__).parent / 'static'
 
     @app.get('/ugso-static/<name>')
     def graph_asset(name):
-        if name not in ('mqttui-graph.css', 'mqttui-graph.js'):
+        if name not in ('mqttui-graph.css', 'mqttui-graph.js', 'mqttui-formatter.js'):
             return '', 404
         return send_from_directory(assets, name)
 

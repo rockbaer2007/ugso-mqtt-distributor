@@ -135,7 +135,7 @@
       summary.textContent = `${nodes.length} Knoten · ${topics.size} bekannte Topics · Grenze ${settings.maxNodes}` +
         (nodes.length >= settings.maxNodes ? ' · Grafik begrenzt; Topic-Bereich eingrenzen.' : '') +
         ' · ' + (settings.view === 'devices' ? 'MQTT-Datenwege aus Topics; keine Funknetzkarte' : 'Topic-Ansicht') +
-        ' · MQTT-Empfang unverändert · Grafik 0.1.12';
+        ' · MQTT-Empfang unverändert · WebUI 0.1.13';
     }
   }
   function rebuild(fit = false) {

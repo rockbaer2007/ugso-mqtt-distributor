@@ -1,10 +1,14 @@
-"""Read-only deployment smoke check; no publish or rule operations."""
+"""Deployment smoke check with pure formatter preview; no MQTT publish or rule operations."""
 import http.cookiejar
 import json
 import os
 import time
 import urllib.request
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'distributor'))
+from mqttui_formatter import ui_settings_snapshot, assert_ui_preserved
 
 config = json.loads(Path('/etc/ugso-mqttui/config.json').read_text())
 root = f"http://{config['bind']}:{config['port']}"
@@ -27,7 +31,23 @@ for attempt in range(40):
             raise
         time.sleep(1)
 
+raw = '{"own_test":true,"power":12.5,"name":"Küche"}'
+request = urllib.request.Request(root + '/ugso/api/json-formatter/preview',
+    data=json.dumps({'payload': raw}).encode('utf-8'),
+    headers={'Content-Type': 'application/json', 'Origin': root}, method='POST')
+with opener.open(request, timeout=5) as response:
+    preview = json.load(response)
+assert preview['valid'] is True and preview['published'] is False
+assert preview['payload'] == raw
+assert json.loads(preview['display_payload']) == json.loads(raw)
+assert '\n' in preview['display_payload']
+print('JSON-Formatter-Vorschau auf dem laufenden Webdienst geprüft; keine MQTT-Veröffentlichung.')
+
 backup = Path(os.environ['UGSO_UI_BACKUP'])
+if (backup / 'ui-before.json').exists():
+    assert_ui_preserved(json.loads((backup / 'ui-before.json').read_text()),
+                        ui_settings_snapshot('/var/lib/ugso-mqttui/mqttui_users.db'))
+    print('Vorhandene WebUI-Broker, Benutzer, Regeln, Plugins und IDs erhalten.')
 before = json.loads((backup / 'before.json').read_text())
 base = Path('/etc/ugso-mqtt-distributor')
 for name, previous in before.items():

@@ -26,6 +26,7 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
     with patch('mqttui.mqtt_client.init_mqtt') as init_mqtt:
         app = runtime.build_app(str(path), str(vendor), str(root))
     assert init_mqtt.call_count == 1
+    stored = None
     if '--preview' in sys.argv:
         @app.after_request
         def demo_topics(response):
@@ -44,6 +45,9 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
                         '$SYS/broker/messages/stored', 'homeassistant/sensor/demo/config',
                         'tasmota/discovery/demo/config', 'tele/demo-plug/SENSOR', 'stat/demo-plug/RESULT']]})
             if request.path == '/api/v1/messages':
+                if '--preview-formatter' in sys.argv:
+                    # The normal cache-enrichment hook supplies display metadata.
+                    return jsonify(status='success', data={'messages': [] if stored is None else [stored]})
                 return jsonify(status='success', data={'messages': [
                     {'topic': f'demo/device{i}/state', 'payload': json.dumps({'demo': 'line\n' * 50}),
                      'timestamp': '2026-01-01T12:00:00', 'broker_name': 'Synthetic'} for i in range(100)]})
@@ -57,7 +61,9 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
     assert b'/ugso-static/mqttui-graph.js' in page.data
     assert b'x-init="init()"' not in page.data
     assert page.data.index(b'/static/script.js') < page.data.index(b'/ugso-static/mqttui-graph.js')
-    for asset in ('mqttui-graph.js', 'mqttui-graph.css'):
+    assert b'msg.display_payload ?? msg.payload' in page.data
+    assert b'x-text="msg.formatted_by"' in page.data
+    for asset in ('mqttui-graph.js', 'mqttui-graph.css', 'mqttui-formatter.js'):
         assert client.get('/ugso-static/' + asset, **kwargs).status_code == 200
     assert client.get('/ugso-static/secrets.json', **kwargs).status_code == 404
     for endpoint in ('/api/v1/topics', '/api/v1/messages', '/api/v1/brokers/', '/api/v1/rules/'):
@@ -69,6 +75,54 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
                       environ_base={'REMOTE_ADDR': '8.8.8.8'}).status_code == 403
     response = client.post('/api/v1/publish', json={'topic': 'test', 'payload': 'never-sent'}, **kwargs)
     assert response.status_code == 403
+    from datetime import datetime
+    from mqttui.plugins.models import PluginConfig
+    from mqttui.plugins.runner import get_plugin_runner
+    from mqttui.extensions import socketio
+    from mqttui_formatter import ui_settings_snapshot, assert_ui_preserved
+    import mqttui.state as mqtt_state
+    ui_before = ui_settings_snapshot(root / 'mqttui_users.db')
+    with app.app_context():
+        plugin = PluginConfig.query.filter_by(entry_point='mqttui.plugins.examples.json_formatter').one()
+        assert plugin.enabled is False
+        plugin_id, plugin_name = plugin.id, plugin.name
+    headers = {'Origin': 'http://192.168.10.8:8088'}
+    raw = '{"power":12.5,"on":false,"name":"Küche"}'
+    message = dict(topic='ugso-own-test/json', payload=raw, broker_id=123,
+                   broker_name='Isolated test', timestamp=datetime(2026, 1, 1, 12))
+    runner = get_plugin_runner()
+    with patch('mqttui.mqtt_client.publish') as publish, patch.object(socketio, 'emit') as emit, \
+            patch('mqttui.plugins.runner.subprocess.Popen') as spawn:
+        runner.on_mqtt_message('own-isolated-test', **message)
+        emit.assert_not_called()
+        assert client.post(f'/api/v1/plugins/{plugin_name}/enable', headers=headers, **kwargs).status_code == 200
+        runner.on_mqtt_message('own-isolated-test', **message)
+        event, transformed = emit.call_args.args
+        assert event == 'mqtt_message_transformed' and transformed['payload'] == raw
+        assert '\n' in transformed['display_payload']
+        assert json.loads(transformed['display_payload']) == json.loads(raw)
+        stored = {**message, 'timestamp': message['timestamp'].isoformat()}
+        mqtt_state.messages.append(stored)
+        history = client.get('/api/v1/messages', **kwargs).get_json()['data']['messages']
+        row = next(item for item in history if item['topic'] == message['topic'])
+        assert row['payload'] == raw and row['formatted_by'] == 'json_formatter'
+        assert 'display_payload' not in stored
+        emit.reset_mock()
+        runner.on_mqtt_message('own-isolated-test', **{**message, 'payload': 'ON'})
+        emit.assert_not_called()
+        preview = client.post('/ugso/api/json-formatter/preview', json={'payload': raw}, headers=headers, **kwargs)
+        assert preview.status_code == 200 and preview.get_json()['published'] is False
+        assert preview.get_json()['payload'] == raw
+        assert client.post('/ugso/api/json-formatter/preview', json={'payload': raw}, **kwargs).status_code == 403
+        assert client.post(f'/api/v1/plugins/{plugin_name}/disable', headers=headers, **kwargs).status_code == 200
+        with app.app_context():
+            plugin = PluginConfig.query.filter_by(id=plugin_id).one()
+            assert plugin.name == plugin_name and plugin.enabled is False
+        publish.assert_not_called()
+        spawn.assert_not_called()
+        mqtt_state.messages.remove(stored)
+    assert_ui_preserved(ui_before, ui_settings_snapshot(root / 'mqttui_users.db'))
+    print('JSON formatter: disabled/enabled, transform, raw history, preview and preserved plugin ID OK. Zero MQTT publishes.')
     print('Pinned MQTTUI + LAN wrapper: UI, auto-login, four read APIs and denied cross-origin publish OK. No MQTT connection.')
     if '--preview' in sys.argv:
         # Local UI review with synthetic topics and no MQTT client.

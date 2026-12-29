@@ -43,9 +43,20 @@ rollback() {
 trap rollback ERR
 systemctl stop ugso-mqttui.service
 tar -czf "$backup/mqttui-data.tar.gz" -C /var/lib ugso-mqttui
+python3 - "$source_dir" "$backup" <<'PY'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / 'distributor'))
+from mqttui_formatter import ui_settings_snapshot
+snapshot = ui_settings_snapshot('/var/lib/ugso-mqttui/mqttui_users.db')
+Path(sys.argv[2], 'ui-before.json').write_text(json.dumps(snapshot))
+PY
 install -m 0644 "$source_dir/distributor/mqttui_runtime.py" "$release/runtime/mqttui_runtime.py"
+install -m 0644 "$source_dir/distributor/mqttui_formatter.py" "$release/runtime/mqttui_formatter.py"
 install -d -m 0755 "$release/runtime/mqttui-assets"
 install -m 0644 "$source_dir/distributor/static/"mqttui-graph.* "$release/runtime/mqttui-assets/"
+install -m 0644 "$source_dir/distributor/static/mqttui-formatter.js" "$release/runtime/mqttui-assets/"
+"$release/venv/bin/python" "$source_dir/scripts/test-mqttui-runtime.py" "$release/vendor"
 systemctl start ugso-mqttui.service
 python3 "$source_dir/scripts/check-mqttui.py"
 python3 - <<'PY'
@@ -64,5 +75,5 @@ for asset in ('mqttui-graph.js', 'mqttui-graph.css'):
         assert response.status == 200 and len(response.read()) > 100
 PY
 cat "$source_dir/VERSION" > "$release/runtime/UI_VERSION"
-echo "Grafik $(cat "$source_dir/VERSION") installiert. Broker und Zielprozesse unverändert. Sicherung: $backup"
+echo "WebUI $(cat "$source_dir/VERSION") installiert. Broker und Zielprozesse unverändert. Sicherung: $backup"
 echo 'WebUI auf Port 8088 neu laden und Grafik-Einstellungen öffnen.'
