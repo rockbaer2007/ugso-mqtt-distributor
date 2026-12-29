@@ -6,3 +6,6 @@
 .ugso-dashboard{min-height:0!important;overflow-y:auto!important}
 .ugso-messages-panel{flex:1 1 180px!important;min-height:180px!important;overflow:hidden}
 #message-list{min-height:0;overflow-y:auto;overflow-wrap:anywhere}
+#ugso-graph-toggles{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:13px;color:#cbd5e1}
+#ugso-graph-toggles label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#ugso-graph-toggles input{width:16px;height:16px;accent-color:#2563eb}

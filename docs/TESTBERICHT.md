@@ -1,5 +1,24 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.11 – Geräteansicht und Grafikfilter
+
+Zwei reine Anzeigefilter blenden `$SYS/#`, `homeassistant/#` und `tasmota/discovery/#` standardmäßig
+aus. Die Topics bleiben im UI-Speicher erhalten und werden vor dem Knotenlimit gefiltert.
+Die Auswahl wird im bestehenden Browser-Speicher gespeichert; bisherige Größen-/Layoutwerte bleiben
+erhalten. Es werden keine MQTT-Abonnements, Weiterleitungen oder Gerätezustände geschrieben.
+
+Die Standardansicht fasst Tasmota-Topics je Gerät zusammen und zeigt Zigbee-Geräte unter ihrer
+Zigbee2MQTT-Instanz. Namen mit Schrägstrichen werden anhand vorhandener übergeordneter Topics
+zusammengefasst. Unbekannte Formate sind als Topicgruppen gekennzeichnet. Die Darstellung leitet
+Datenwege aus Topics ab; sie ist weder eine Funknetzkarte noch ein Nachweis aktiver Verbindungen.
+Der bisherige Topic-Baum bleibt auswählbar.
+
+Acht Node-Prüfungen erfolgreich: beide Filter einzeln und zusammen, normale STATUS/config-Topics
+weiter sichtbar, Gerätezuordnung, bestehende Größen-/Timer-/Knotenbegrenzungen. Lokaler Chrome-Test:
+beide Checkboxen zunächst aus, Ein-/Ausschalten, Erhalt nach Neuladen und Gerätepfad Broker →
+Zigbee2MQTT-Instanz → Gerät. Zeichenfläche weiter 440 Pixel hoch; ausschließlich synthetische Daten.
+Die Installation und Sichtprüfung dieses Stands auf dem Pi stehen noch aus. Keine Gerätebefehle gesendet.
+
 ## Version 0.1.10 – feste Flow-Höhe
 
 Nach Installation von 0.1.9 wurden weiterhin MQTT-Nachrichten empfangen, während die Grafik leer

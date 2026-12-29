@@ -1,6 +1,18 @@
-# MQTTUI extension / Erweiterung / Extension — 0.1.10
+# MQTTUI extension / Erweiterung / Extension — 0.1.11
 
 ## Deutsch
+
+**Geräteansicht 0.1.11:** Standardmäßig zeigt die Grafik Geräte und MQTT-Datenwege zum Broker,
+bei Zigbee über die jeweilige Zigbee2MQTT-Instanz. Tasmota-Topics `tele`, `stat` und `cmnd` desselben
+Geräts werden zusammengefasst. Unbekannte Topicformate sind als Topicgruppen gekennzeichnet.
+Die Zuordnung wird aus Topicpfaden abgeleitet und ist keine Zigbee-Funknetzkarte oder Online-Prüfung.
+Der bisherige Topic-Baum bleibt unter **Ansicht** auswählbar.
+Die Checkboxen **$SYS anzeigen** und **Discovery anzeigen** stehen über der Grafik sowie im Dialog.
+Beide sind standardmäßig aus, auch bei vorhandenen Grafikeinstellungen ohne diese Optionen.
+Discovery blendet `homeassistant/#` und `tasmota/discovery/#` aus; normale `stat/#`-/`tele/#`-Topics
+bleiben sichtbar. Ausgeblendete Topics werden weiterhin empfangen und können wieder eingeblendet
+werden. Einstellungen bleiben im bisherigen Browser-Speicher; MQTT-Konfigurationen werden nicht geändert.
+Für die Aktualisierung das Grafik-Update aus dem Archiv **0.1.11** verwenden.
 
 **Höhenkorrektur 0.1.10:** Das Flow-Fenster bleibt fest 440 Pixel hoch. Nur Fullscreen verwendet
 die Bildschirmfläche. Die Nachrichtenliste scrollt separat. Die freie Anordnung erhält verteilte
@@ -34,6 +46,16 @@ für eine konsistente Kopie der SQLite-Dateien nur `ugso-mqttui` kurz anhalten.
 
 ## English
 
+**Device view 0.1.11:** The default view groups devices and topic-derived MQTT data paths to the
+broker, with Zigbee devices below their Zigbee2MQTT instance. Tasmota `tele`, `stat` and `cmnd` topics
+are merged per device. Unknown formats are labelled topic groups. This is neither a Zigbee radio map
+nor an online-status check. The topic tree remains selectable under **Ansicht**.
+**$SYS anzeigen** and **Discovery anzeigen** checkboxes appear above the graph and in settings.
+Both default to off, including when older preferences do not contain these options. Discovery covers
+`homeassistant/#` and `tasmota/discovery/#`; ordinary `stat/#` and `tele/#` stay visible. Hidden topics
+are still received. Existing preferences remain stored in the browser; subscriptions and forwarding
+configuration are unchanged. Use the graphics updater from release **0.1.11**.
+
 **Height fix 0.1.10:** The flow window stays 440 pixels high. Only Fullscreen uses the screen area.
 The message list scrolls separately. Free layout starts with distributed positions even with physics
 disabled. Existing graph preferences are preserved. Use the same graphics update script from 0.1.10.
@@ -60,6 +82,17 @@ publishing is a separate user action. Keep `/etc/ugso-mqttui` and `/var/lib/ugso
 Stop only `ugso-mqttui` briefly when copying SQLite files consistently.
 
 ## Français
+
+**Vue appareils 0.1.11 :** La vue initiale regroupe les appareils et les chemins MQTT déduits des
+topics vers le broker, avec les appareils Zigbee sous leur instance Zigbee2MQTT. Les topics Tasmota
+`tele`, `stat` et `cmnd` sont regroupés par appareil. Les formats inconnus sont indiqués comme groupes
+de topics. Ce n'est ni une carte radio Zigbee ni une vérification de disponibilité. L'arborescence
+des topics reste accessible sous **Ansicht**. Les cases **$SYS anzeigen** et **Discovery anzeigen**
+sont disponibles au-dessus du graphe et dans les paramètres. Elles sont désactivées au départ,
+y compris avec d'anciennes préférences. Discovery concerne `homeassistant/#` et `tasmota/discovery/#` ;
+les topics ordinaires `stat/#` et `tele/#` restent visibles. Les topics masqués sont toujours reçus.
+Préférences existantes conservées ; abonnements et transferts inchangés. Utiliser le script graphique
+de la version **0.1.11**.
 
 **Correction de hauteur 0.1.10 :** La fenêtre du graphe reste à 440 pixels. Seul Fullscreen utilise
 la surface de l'écran. Les messages défilent séparément. La disposition libre répartit les positions
