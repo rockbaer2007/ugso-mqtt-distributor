@@ -5,7 +5,7 @@ import json
 import os
 import secrets
 from pathlib import Path
-from flask import Flask, Response, abort, jsonify, request, session
+from flask import Flask, Response, abort, jsonify, redirect, request, session
 
 from .config import DATA, read_settings
 from .controller import rpc
@@ -63,6 +63,10 @@ def create_app(settings, secret_key, backend=rpc):
         result = backend({'action': 'state'})
         result['csrf'] = session['csrf']
         return jsonify(result)
+
+    @app.route('/mqttui')
+    def mqttui():
+        return redirect(f"http://{settings['bind']}:8088/", code=302)
 
     @app.route('/api/change', methods=['POST'])
     def change():

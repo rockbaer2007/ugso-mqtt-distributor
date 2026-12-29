@@ -1,4 +1,4 @@
-# UGSo MQTT Verteiler 0.1.7
+# UGSo MQTT Verteiler 0.1.8
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
@@ -25,6 +25,34 @@ Die automatischen MQTT-Prüfungen verwenden eigene Testdaten auf isolierten Loop
 
 ## Pi vorbereiten
 
+### Optionale MQTT-WebUI (0.1.8)
+
+`sudo bash scripts/install-mqttui.sh` ergänzt die besprochene [MQTTUI von terdia](https://github.com/terdia/mqttui)
+als separaten Dienst auf Port **8088**. Die Verwaltung erhält einen Link **MQTT-WebUI**.
+Der Installer sichert zuerst Programm und Einstellungen unter `/var/backups/ugso-mqtt-distributor/mqttui-*`.
+Nur Webverwaltung und MQTTUI werden gestartet bzw. neu gestartet; zentraler MQTT-Broker und vorhandene
+MQTT-Ziele laufen weiter. Ein eigener neuer MQTT-Zugang wird ohne Broker-Neustart nachgeladen.
+Die bestehenden Benutzer, Passwörter, Topicfilter und IDs bleiben erhalten.
+
+Wie die bestehende Verwaltung ist diese Integration **ohne zusätzliche Anmeldung im freigegebenen LAN**
+nutzbar. Ein ausschließlich serverseitiger lokaler MQTTUI-Zugang übernimmt die Anmeldung. Tatsächliche
+Peer-IP, numerischer Host und Origin werden vor Flask **und Socket.IO** geprüft. Keine Reverse-Proxy-
+Freigabe und keine Internet-Portweiterleitung verwenden. Alle Geräte im freigegebenen Netz können
+auch die Publish- und Regel-Funktionen der MQTTUI bedienen. Es werden bei Installation und Prüfung
+keine Regeln, Zeitpläne oder Gerätebefehle angelegt oder ausgeführt.
+
+MQTTUI abonniert lesend `#` und `$SYS/#`, zeigt Nachrichten, Suche, Graph und Brokerstatus. Veröffentlichungen
+sind anschließend bewusste Benutzeraktionen. Die Nachrichten-Historie auf Datenträger ist zunächst
+ausgeschaltet; MQTTUI verwaltet ihre Benutzer-, Regel- und Brokerdaten separat unter `/var/lib/ugso-mqttui`.
+Die MQTT-Zugangsdaten liegen gruppenlesbar ausschließlich für den eigenen Dienst unter `/etc/ugso-mqttui`.
+Ein Export der Verteiler-Einstellungen ersetzt keine Sicherung dieser separaten MQTTUI-Dateien.
+Bei einer späteren Änderung von Broker-IP, Port oder Netz den optionalen Installer erneut ausführen.
+
+Upstream wird unverändert aus Revision `ec08e99df1a3081957537bed1aca1e726b3eab51` bezogen,
+mit SHA-256 geprüft und in einer eigenen Python-Umgebung installiert. Die MIT-Lizenz bleibt im
+Upstream-Verzeichnis erhalten. MQTTUI nutzt externe Frontend-Bibliotheken; für deren ersten Abruf
+kann der Browser Internetzugriff benötigen. Der Link funktioniert erst nach der optionalen Installation.
+
 Empfohlen: Raspberry Pi OS Lite 64 Bit, aktueller Debian-Stand mit systemd, LAN-Verbindung und feste DHCP-Zuordnung für den Pi. Der Installer verwendet die vom Betriebssystem gepflegten Pakete `mosquitto`, `mosquitto-clients`, `python3-flask` und `python3-waitress`. apt benötigt Internetzugriff. Für Zielverbindungen werden MQTT-Broker-Zugangsdaten benötigt, keine HA-API-Tokens. Bei belegter dpkg-Sperre wartet die Paketinstallation bis zu fünf Minuten; Sperrdateien nicht löschen.
 
 Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durch seine tatsächliche Adresse ersetzt werden. Das Netz muss zur Adresse passen. HTTP wird ausschließlich mit der numerischen IP-Adresse geöffnet; Hostnamen und Reverse-Proxys sind in diesem Erststand nicht vorgesehen.
@@ -34,8 +62,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.7/ugso-mqtt-distributor-0.1.7.tar.gz
-wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.7/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.8/ugso-mqtt-distributor-0.1.8.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.8/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -44,8 +72,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.7.tar.gz
-cd ugso-mqtt-distributor-0.1.7
+tar -xzf ugso-mqtt-distributor-0.1.8.tar.gz
+cd ugso-mqtt-distributor-0.1.8
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 

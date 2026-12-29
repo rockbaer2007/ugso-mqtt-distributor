@@ -1,0 +1,48 @@
+"""Exercise the pinned upstream app with our LAN wrapper, without MQTT networking."""
+import importlib.util
+import json
+import os
+import secrets
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+vendor = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(vendor))
+runtime_path = Path(__file__).resolve().parents[1] / 'distributor' / 'mqttui_runtime.py'
+spec = importlib.util.spec_from_file_location('ugso_runtime_test', runtime_path)
+runtime = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runtime)
+
+with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_errors=True) as directory:
+    root = Path(directory)
+    config = dict(bind='192.168.10.8', network='192.168.10.0/24', port=8088,
+                  mqtt_port=1883, mqtt_user='test-only', mqtt_password=secrets.token_urlsafe(24),
+                  secret_key=secrets.token_hex(32), local_password=secrets.token_urlsafe(24))
+    path = root / 'config.json'
+    path.write_text(json.dumps(config))
+    # There must be no connection or publish to any real broker in this check.
+    with patch('mqttui.mqtt_client.init_mqtt') as init_mqtt:
+        app = runtime.build_app(str(path), str(vendor), str(root))
+    assert init_mqtt.call_count == 1
+    client = app.test_client()
+    kwargs = dict(base_url='http://192.168.10.8:8088', environ_base={'REMOTE_ADDR': '192.168.10.20'})
+    page = client.get('/', **kwargs)
+    assert page.status_code == 200, page.status_code
+    assert b'MQTT' in page.data and b'login-form' not in page.data
+    assert config['mqtt_password'].encode() not in page.data
+    for endpoint in ('/api/v1/topics', '/api/v1/messages', '/api/v1/brokers/', '/api/v1/rules/'):
+        response = client.get(endpoint, **kwargs)
+        assert response.status_code == 200, (endpoint, response.status_code)
+    assert client.get('/', base_url='http://attacker.example:8088',
+                      environ_base={'REMOTE_ADDR': '192.168.10.20'}).status_code == 403
+    assert client.get('/', base_url='http://192.168.10.8:8088',
+                      environ_base={'REMOTE_ADDR': '8.8.8.8'}).status_code == 403
+    response = client.post('/api/v1/publish', json={'topic': 'test', 'payload': 'never-sent'}, **kwargs)
+    assert response.status_code == 403
+    print('Pinned MQTTUI + LAN wrapper: UI, auto-login, four read APIs and denied cross-origin publish OK. No MQTT connection.')
+    from mqttui.extensions import sa
+    with app.app_context():
+        sa.session.remove()
+        sa.engine.dispose()

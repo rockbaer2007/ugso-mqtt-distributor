@@ -4,3 +4,4 @@ textarea{display:block;width:100%;margin-top:7px;padding:10px 12px;border:1px so
 .connection-status{font-size:13px;margin:9px 0 0;color:#bdc7d4;overflow-wrap:anywhere}.connection-status[data-status=connected]{color:#79e3b2}.connection-status[data-status=unknown]{color:#f3c778}
 .user-account{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr) auto;align-items:center}.user-account .connection-status{margin:0}@media(max-width:700px){.user-account{display:flex;align-items:stretch;flex-direction:column}}
 [hidden]{display:none!important}
+.button-link{display:inline-flex;align-items:center;justify-content:center;min-height:39px;min-width:110px;padding:8px 16px;box-sizing:border-box;font:inherit;border:1px solid #4483a2;border-radius:6px;background:#153e55;color:inherit;text-decoration:none}.button-link:hover{background:#21566e}@media(max-width:700px){header{flex-wrap:wrap}.actions .button-link{flex:1;min-width:0}}

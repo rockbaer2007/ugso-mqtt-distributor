@@ -209,6 +209,14 @@ class WebTests(unittest.TestCase):
                                  environ_base={'REMOTE_ADDR': '192.168.10.20'}) as response:
                 self.assertEqual(response.status_code, 200)
 
+    def test_mqttui_link_uses_local_ip_and_keeps_lan_boundary(self):
+        response = self.client.get('/mqttui', base_url=self.host,
+                                   environ_base={'REMOTE_ADDR': '192.168.10.20'})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], 'http://192.168.10.8:8088/')
+        self.assertEqual(self.client.get('/mqttui', base_url=self.host,
+                         environ_base={'REMOTE_ADDR': '8.8.8.8'}).status_code, 403)
+
     def test_large_request_rejected(self):
         token = self.get().json['csrf']
         response = self.client.post('/api/change', base_url=self.host,

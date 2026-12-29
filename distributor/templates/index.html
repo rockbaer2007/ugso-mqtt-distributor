@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UGSo MQTT Verteiler</title><link rel="stylesheet" href="/static/app.css"><script defer src="/static/app.js"></script></head>
 <body><main>
-<header><div><p class="eyebrow">UGSo · Raspberry Pi</p><h1>MQTT Verteiler</h1></div><button id="refresh">Neu laden</button></header>
+<header><div><p class="eyebrow">UGSo · Raspberry Pi</p><h1>MQTT Verteiler</h1></div><div class="actions"><a class="button-link" href="/mqttui" target="_blank" rel="noopener">MQTT-WebUI</a><button id="refresh">Neu laden</button></div></header>
 <p id="status" role="status" aria-live="polite">Verbindung wird hergestellt …</p>
 <section class="summary"><div><span class="dot" id="dot"></span><strong id="broker">Broker wird geprüft</strong></div><p id="address"></p></section>
 <div class="columns"><section><h2>Servereinstellungen</h2>
@@ -54,5 +54,5 @@
 <button id="import-check">Import prüfen</button>
 <div id="import-preview" hidden><p id="import-summary"></p><p class="muted">Gleichnamige Benutzer und gleiche Ziel-/Discovery-IDs werden aktualisiert. Zusätzliche vorhandene Einträge bleiben erhalten. Die lokale IP und Netzwerkfreigabe bleiben unverändert. Eine abweichende Discovery-Installations-ID wird bei vorhandenen Entitäten abgelehnt.</p><div class="actions"><button id="import-apply">Import übernehmen</button><button id="import-cancel">Abbrechen</button></div></div>
 <p class="muted">Diese Verwaltung hat wie gewünscht keine Anmeldung. Alle Geräte im freigegebenen internen Netz können Einstellungen ändern und exportieren. Aufruf über die feste IP-Adresse des Pi; keine Portfreigabe ins Internet einrichten.</p></section>
-<footer>Version 0.1.7 · Mosquitto · MQTT 3.1.1 / 5 · Linux / Raspberry Pi 4</footer>
+<footer>Version 0.1.8 · Mosquitto · MQTT 3.1.1 / 5 · Linux / Raspberry Pi 4</footer>
 </main></body></html>
