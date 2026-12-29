@@ -63,6 +63,6 @@ for asset in ('mqttui-graph.js', 'mqttui-graph.css'):
     with urllib.request.urlopen(root + '/ugso-static/' + asset) as response:
         assert response.status == 200 and len(response.read()) > 100
 PY
-printf '%s\n' '0.1.9' > "$release/runtime/UI_VERSION"
-echo "Grafik 0.1.9 installiert. Broker und Zielprozesse unverändert. Sicherung: $backup"
+cat "$source_dir/VERSION" > "$release/runtime/UI_VERSION"
+echo "Grafik $(cat "$source_dir/VERSION") installiert. Broker und Zielprozesse unverändert. Sicherung: $backup"
 echo 'WebUI auf Port 8088 neu laden und Grafik-Einstellungen öffnen.'

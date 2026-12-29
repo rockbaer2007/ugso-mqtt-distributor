@@ -1,5 +1,21 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.10 – feste Flow-Höhe
+
+Nach Installation von 0.1.9 wurden weiterhin MQTT-Nachrichten empfangen, während die Grafik leer
+wirkte. Die Live-Diagnose zeigte eine über 33.000 Pixel hohe Zeichenfläche. Der vorherige lokale
+Test ohne größere Nachrichtenliste hatte diesen Flex-/Canvas-Höheneffekt nicht erfasst.
+
+0.1.10 begrenzt das normale Flow-Fenster auf 440 Pixel und lässt nur Fullscreen auf Bildschirmgröße
+wechseln. Die Nachrichtenliste scrollt getrennt. Freie Anordnung ohne Bewegung erhält explizite,
+verteilte Positionen. Einstellungen und MQTT-Konfiguration werden nicht zurückgesetzt.
+
+Lokaler Chrome-Nachtest mit 1.500 synthetischen Topics und 100 längeren Nachrichten: 400 Knoten,
+440 Pixel Flow-Höhe, 438 Pixel innere Zeichenfläche; Fullscreen nutzt den Browserbildschirm.
+Nach Neuladen wieder 440 Pixel. Fünf Node-Prüfungen erfolgreich, einschließlich endlicher Positionen
+in beiden Achsen bei ausgeschalteter Bewegung. Der vorhandene MQTTUI-Smoke-Test ist erfolgreich.
+Die Pi-Installation dieses Korrekturstands steht noch aus. Keine Gerätebefehle gesendet.
+
 ## Version 0.1.9 – lesbare Message-Flow-Grafik
 
 Die ursprüngliche Pulsanimation erhöhte die aktuelle Knotengröße bei jeder Meldung.

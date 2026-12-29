@@ -57,7 +57,7 @@
     if (summary && typeof nodes !== 'undefined') {
       summary.textContent = `${nodes.length} Knoten · ${topics.size} bekannte Topics · Grenze ${settings.maxNodes}` +
         (nodes.length >= settings.maxNodes ? ' · Grafik begrenzt; Topic-Bereich eingrenzen.' : '') +
-        ' · MQTT-Empfang unverändert · Grafik 0.1.9';
+        ' · MQTT-Empfang unverändert · Grafik 0.1.10';
     }
   }
   function rebuild(fit = false) {
@@ -92,6 +92,16 @@
     nodes.add(entries); edges.add(links);
     if (typeof pinnedNodes !== 'undefined') pinnedNodes.clear();
     network.setOptions(options());
+    if (settings.layout === 'free') {
+      // Disabling a previous hierarchy must not leave every node on one line.
+      nodes.update({id: 'broker', x: 0, y: 0});
+      for (let index = 1; index < entries.length; index++) {
+        const angle = index * 2.399963229728653;
+        const radius = settings.spacing * Math.sqrt(index);
+        nodes.update({id: entries[index].id,
+          x: Math.cos(angle) * radius, y: Math.sin(angle) * radius});
+      }
+    }
     info();
     if (fit) network.fit({animation: false});
   }
@@ -165,7 +175,12 @@
       event.stopImmediatePropagation(); rebuild(true);
     }, true);
     summary = document.createElement('p'); summary.id = 'ugso-graph-summary';
-    document.getElementById('network-visualization').after(summary);
+    const canvas = document.getElementById('network-visualization');
+    canvas.parentElement.classList.add('ugso-flow-panel');
+    canvas.parentElement.parentElement.classList.add('ugso-dashboard');
+    const messages = document.getElementById('message-list');
+    if (messages) messages.parentElement.classList.add('ugso-messages-panel');
+    canvas.after(summary);
     dialog = document.createElement('dialog');
     dialog.id = 'ugso-graph-dialog'; dialog.setAttribute('aria-labelledby', 'ugso-graph-title');
     dialog.innerHTML = `<form id="ugso-graph-form"><h2 id="ugso-graph-title">Grafik-Einstellungen</h2>

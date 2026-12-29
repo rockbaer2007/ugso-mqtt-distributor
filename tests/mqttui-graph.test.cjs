@@ -64,3 +64,12 @@ test('invalid saved sizes are clamped and prefix filters only graph topics', asy
   assert.equal(h.context.nodes.length, 3);
   assert.equal(h.context.nodes.get('topic:other/sensor').size, 30);
 });
+
+test('free layout has finite positions spread across both axes without physics', async () => {
+  const h = harness({layout: 'free', physics: false});
+  await new Promise(resolve => setImmediate(resolve));
+  const positions = [...h.context.nodes.items.values()];
+  assert.ok(positions.every(node => Number.isFinite(node.x) && Number.isFinite(node.y)));
+  assert.ok(new Set(positions.map(node => Math.round(node.x))).size > 100);
+  assert.ok(new Set(positions.map(node => Math.round(node.y))).size > 100);
+});

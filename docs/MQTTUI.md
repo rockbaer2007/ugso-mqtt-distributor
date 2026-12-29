@@ -1,6 +1,10 @@
-# MQTTUI extension / Erweiterung / Extension — 0.1.9
+# MQTTUI extension / Erweiterung / Extension — 0.1.10
 
 ## Deutsch
+
+**Höhenkorrektur 0.1.10:** Das Flow-Fenster bleibt fest 440 Pixel hoch. Nur Fullscreen verwendet
+die Bildschirmfläche. Die Nachrichtenliste scrollt separat. Die freie Anordnung erhält verteilte
+Startpositionen, auch wenn die Bewegung ausgeschaltet ist. Bestehende Grafikeinstellungen bleiben erhalten.
 
 **Grafik 0.1.9:** In Message Flow öffnet **Grafik-Einstellungen** die Auswahl für Punktgröße,
 Brokergröße, Schriftgröße, Abstand, Baum-/freie Anordnung, Knotenlimit, Topic-Bereich und Animation.
@@ -9,11 +13,11 @@ Baumansicht, 400 Knoten, Animation aus. Das Limit und der Topic-Bereich gelten n
 MQTT-Empfang und Weiterleitung laufen vollständig weiter. Wiederholte Meldungen lassen Punkte
 nicht mehr anwachsen; Animation verwendet höchstens einen gemeinsamen Rücksetztimer.
 Die doppelte Initialisierung der ursprünglichen Oberfläche wird vermieden.
-Für eine vorhandene WebUI nach Entpacken von 0.1.9:
+Für eine vorhandene WebUI nach Entpacken von 0.1.10:
 `sudo bash scripts/update-mqttui-graphics.sh`. Vorher werden Programm, Konfiguration und UI-Daten
 gesichert; nur der UI-Dienst startet neu. Broker- und Zielprozess-IDs werden anschließend geprüft.
 
-Für eine Neuinstallation nach Entpacken des 0.1.9-Archivs: `sudo bash scripts/install-mqttui.sh`.
+Für eine Neuinstallation nach Entpacken des 0.1.10-Archivs: `sudo bash scripts/install-mqttui.sh`.
 Der Installer erstellt vor Änderungen eine Programm- und Konfigurationssicherung.
 Danach ist MQTTUI unter `http://PI-IP:8088/` und über **MQTT-WebUI** in der Verwaltung erreichbar.
 Der bestehende Broker und die Weiterleitungen werden nicht neu gestartet. Nur Webdienste werden erneuert.
@@ -30,16 +34,20 @@ für eine konsistente Kopie der SQLite-Dateien nur `ugso-mqttui` kurz anhalten.
 
 ## English
 
+**Height fix 0.1.10:** The flow window stays 440 pixels high. Only Fullscreen uses the screen area.
+The message list scrolls separately. Free layout starts with distributed positions even with physics
+disabled. Existing graph preferences are preserved. Use the same graphics update script from 0.1.10.
+
 **Graph 0.1.9:** **Grafik-Einstellungen** in Message Flow opens controls for node/broker size,
 font size, spacing, tree/free layout, node limit, topic scope and animation. Preferences are stored
 in this browser only. Defaults: 9-pixel nodes, tree layout, 400 nodes, animation off. The limit
 and topic scope affect only the visualization; MQTT reception and forwarding remain complete.
 Repeated messages no longer inflate nodes; animation uses at most one shared reset timer.
-The original interface is initialized only once. To update an existing WebUI, extract 0.1.9 and run
+The original interface is initialized only once. To update an existing WebUI, extract 0.1.10 and run
 `sudo bash scripts/update-mqttui-graphics.sh`. It backs up program, configuration and UI data,
 restarts only the UI service, then checks that broker and target process IDs remain unchanged.
 
-For a new installation, extract release 0.1.9 and run `sudo bash scripts/install-mqttui.sh`.
+For a new installation, extract release 0.1.10 and run `sudo bash scripts/install-mqttui.sh`.
 The installer backs up the program and configuration before making changes.
 Open `http://PI-IP:8088/` or **MQTT-WebUI** in the distributor administration.
 The existing broker and forwarding connections are not restarted; only web services are refreshed.
@@ -53,18 +61,23 @@ Stop only `ugso-mqttui` briefly when copying SQLite files consistently.
 
 ## Français
 
+**Correction de hauteur 0.1.10 :** La fenêtre du graphe reste à 440 pixels. Seul Fullscreen utilise
+la surface de l'écran. Les messages défilent séparément. La disposition libre répartit les positions
+initiales même sans animation physique. Les préférences sont conservées. Utiliser le même script
+de mise à jour graphique depuis l'archive 0.1.10.
+
 **Graphe 0.1.9 :** **Grafik-Einstellungen** dans Message Flow permet de régler la taille des
 nœuds et du broker, la police, l'espacement, la disposition arborescente/libre, la limite de nœuds,
 le périmètre des topics et l'animation. Les préférences sont enregistrées dans ce navigateur.
 Valeurs initiales : nœuds de 9 pixels, arborescence, 400 nœuds, animation désactivée. La limite et
 le filtre concernent uniquement le graphe ; la réception et le transfert MQTT restent complets.
 Les messages répétés ne font plus grossir les nœuds. L'animation utilise au plus un minuteur
-commun et l'interface n'est initialisée qu'une seule fois. Pour une WebUI existante, extraire 0.1.9
+commun et l'interface n'est initialisée qu'une seule fois. Pour une WebUI existante, extraire 0.1.10
 puis lancer `sudo bash scripts/update-mqttui-graphics.sh`. Le programme, la configuration et les
 données sont sauvegardés ; seul le service UI redémarre. Les identifiants des processus du broker
 et des destinations sont ensuite vérifiés.
 
-Pour une nouvelle installation, extraire la version 0.1.9 puis exécuter `sudo bash scripts/install-mqttui.sh`.
+Pour une nouvelle installation, extraire la version 0.1.10 puis exécuter `sudo bash scripts/install-mqttui.sh`.
 Le programme et la configuration sont sauvegardés avant toute modification.
 Ouvrir `http://IP-DU-PI:8088/` ou **MQTT-WebUI** dans l'administration du distributeur.
 Le broker et les connexions de transfert existantes ne redémarrent pas ; seuls les services Web sont

@@ -32,7 +32,11 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
             from flask import request, jsonify
             if request.path == '/api/v1/topics':
                 return jsonify(status='success', data={'topics': [
-                    {'topic': f'demo/device{i}/state', 'count': 1} for i in range(150)]})
+                    {'topic': f'demo/device{i}/state', 'count': 1} for i in range(1500)]})
+            if request.path == '/api/v1/messages':
+                return jsonify(status='success', data={'messages': [
+                    {'topic': f'demo/device{i}/state', 'payload': json.dumps({'demo': 'line\n' * 50}),
+                     'timestamp': '2026-01-01T12:00:00', 'broker_name': 'Synthetic'} for i in range(100)]})
             return response
     client = app.test_client()
     kwargs = dict(base_url='http://192.168.10.8:8088', environ_base={'REMOTE_ADDR': '192.168.10.20'})
