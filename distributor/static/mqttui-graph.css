@@ -9,3 +9,6 @@
 #ugso-graph-toggles{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:13px;color:#cbd5e1}
 #ugso-graph-toggles label{display:flex;gap:6px;align-items:center;cursor:pointer}
 #ugso-graph-toggles input{width:16px;height:16px;accent-color:#2563eb}
+#ugso-graph-legend{display:flex;gap:6px 16px;flex-wrap:wrap;max-height:70px;overflow-y:auto;margin:0 0 8px;font-size:12px;color:#e2e8f0}
+.ugso-legend-item{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere}
+.ugso-legend-swatch{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #ffffff50;flex-shrink:0}

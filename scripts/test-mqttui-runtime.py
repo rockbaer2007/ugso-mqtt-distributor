@@ -31,6 +31,13 @@ with tempfile.TemporaryDirectory(prefix='ugso-mqttui-smoke-', ignore_cleanup_err
         def demo_topics(response):
             from flask import request, jsonify
             if request.path == '/api/v1/topics':
+                if '--preview-colors' in sys.argv:
+                    return jsonify(status='success', data={'topics': [
+                        {'topic': topic, 'count': 1} for topic in [
+                            *[f'zigbee2mqtt-demo-{group}/device{device}/state'
+                              for group in 'abcd' for device in range(2)],
+                            'tele/demo-plug/SENSOR', 'stat/demo-plug/RESULT',
+                            '$SYS/broker/messages/stored', 'homeassistant/sensor/demo/config']]})
                 return jsonify(status='success', data={'topics': [
                     {'topic': topic, 'count': 1} for topic in [
                         *[f'zigbee2mqtt-demo/device{i}/state' for i in range(1500)],

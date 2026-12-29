@@ -1,6 +1,13 @@
-# MQTTUI extension / Erweiterung / Extension — 0.1.11
+# MQTTUI extension / Erweiterung / Extension — 0.1.12
 
 ## Deutsch
+
+**Instanzfarben 0.1.12:** Jede Instanz erhält eine eigene Farbe. Zugehörige Geräte und Linien
+verwenden dieselbe Farbe; die Legende nennt die Instanz. Farbzuordnungen werden separat im Browser
+gespeichert und bleiben bei Neuladen, Filterwechseln und zusätzlichen Instanzen erhalten. Größen,
+Ansicht, Filter und IDs werden nicht zurückgesetzt. Der zentrale Broker bleibt orange und sechseckig.
+Tasmota-Format-Topics `tele`/`stat`/`cmnd` bleiben zusammengefasst. Eine Meldungsanimation stellt
+anschließend die ursprüngliche Linienfarbe wieder her. Aktualisieren mit dem Grafik-Skript aus **0.1.12**.
 
 **Geräteansicht 0.1.11:** Standardmäßig zeigt die Grafik Geräte und MQTT-Datenwege zum Broker,
 bei Zigbee über die jeweilige Zigbee2MQTT-Instanz. Tasmota-Topics `tele`, `stat` und `cmnd` desselben
@@ -12,7 +19,7 @@ Beide sind standardmäßig aus, auch bei vorhandenen Grafikeinstellungen ohne di
 Discovery blendet `homeassistant/#` und `tasmota/discovery/#` aus; normale `stat/#`-/`tele/#`-Topics
 bleiben sichtbar. Ausgeblendete Topics werden weiterhin empfangen und können wieder eingeblendet
 werden. Einstellungen bleiben im bisherigen Browser-Speicher; MQTT-Konfigurationen werden nicht geändert.
-Für die Aktualisierung das Grafik-Update aus dem Archiv **0.1.11** verwenden.
+Für die Aktualisierung das Grafik-Update aus dem aktuellen Archiv verwenden.
 
 **Höhenkorrektur 0.1.10:** Das Flow-Fenster bleibt fest 440 Pixel hoch. Nur Fullscreen verwendet
 die Bildschirmfläche. Die Nachrichtenliste scrollt separat. Die freie Anordnung erhält verteilte
@@ -25,11 +32,11 @@ Baumansicht, 400 Knoten, Animation aus. Das Limit und der Topic-Bereich gelten n
 MQTT-Empfang und Weiterleitung laufen vollständig weiter. Wiederholte Meldungen lassen Punkte
 nicht mehr anwachsen; Animation verwendet höchstens einen gemeinsamen Rücksetztimer.
 Die doppelte Initialisierung der ursprünglichen Oberfläche wird vermieden.
-Für eine vorhandene WebUI nach Entpacken von 0.1.10:
+Für eine vorhandene WebUI nach Entpacken von 0.1.12:
 `sudo bash scripts/update-mqttui-graphics.sh`. Vorher werden Programm, Konfiguration und UI-Daten
 gesichert; nur der UI-Dienst startet neu. Broker- und Zielprozess-IDs werden anschließend geprüft.
 
-Für eine Neuinstallation nach Entpacken des 0.1.10-Archivs: `sudo bash scripts/install-mqttui.sh`.
+Für eine Neuinstallation nach Entpacken des 0.1.12-Archivs: `sudo bash scripts/install-mqttui.sh`.
 Der Installer erstellt vor Änderungen eine Programm- und Konfigurationssicherung.
 Danach ist MQTTUI unter `http://PI-IP:8088/` und über **MQTT-WebUI** in der Verwaltung erreichbar.
 Der bestehende Broker und die Weiterleitungen werden nicht neu gestartet. Nur Webdienste werden erneuert.
@@ -46,6 +53,12 @@ für eine konsistente Kopie der SQLite-Dateien nur `ugso-mqttui` kurz anhalten.
 
 ## English
 
+**Instance colours 0.1.12:** Each instance receives its own colour, shared by its devices and edges.
+A legend names the instances. A separate browser colour map survives reloads, filters and new
+instances. Existing size, view, filter settings and IDs are preserved. The central broker stays an
+orange hexagon. Tasmota-format `tele`/`stat`/`cmnd` topics remain grouped. Animation restores the
+original edge colour afterwards. Use the graphics updater from release **0.1.12**.
+
 **Device view 0.1.11:** The default view groups devices and topic-derived MQTT data paths to the
 broker, with Zigbee devices below their Zigbee2MQTT instance. Tasmota `tele`, `stat` and `cmnd` topics
 are merged per device. Unknown formats are labelled topic groups. This is neither a Zigbee radio map
@@ -54,22 +67,22 @@ nor an online-status check. The topic tree remains selectable under **Ansicht**.
 Both default to off, including when older preferences do not contain these options. Discovery covers
 `homeassistant/#` and `tasmota/discovery/#`; ordinary `stat/#` and `tele/#` stay visible. Hidden topics
 are still received. Existing preferences remain stored in the browser; subscriptions and forwarding
-configuration are unchanged. Use the graphics updater from release **0.1.11**.
+configuration are unchanged. Use the graphics updater from the current release.
 
 **Height fix 0.1.10:** The flow window stays 440 pixels high. Only Fullscreen uses the screen area.
 The message list scrolls separately. Free layout starts with distributed positions even with physics
-disabled. Existing graph preferences are preserved. Use the same graphics update script from 0.1.10.
+disabled. Existing graph preferences are preserved. Use the graphics update script from the current release.
 
 **Graph 0.1.9:** **Grafik-Einstellungen** in Message Flow opens controls for node/broker size,
 font size, spacing, tree/free layout, node limit, topic scope and animation. Preferences are stored
 in this browser only. Defaults: 9-pixel nodes, tree layout, 400 nodes, animation off. The limit
 and topic scope affect only the visualization; MQTT reception and forwarding remain complete.
 Repeated messages no longer inflate nodes; animation uses at most one shared reset timer.
-The original interface is initialized only once. To update an existing WebUI, extract 0.1.10 and run
+The original interface is initialized only once. To update an existing WebUI, extract 0.1.12 and run
 `sudo bash scripts/update-mqttui-graphics.sh`. It backs up program, configuration and UI data,
 restarts only the UI service, then checks that broker and target process IDs remain unchanged.
 
-For a new installation, extract release 0.1.10 and run `sudo bash scripts/install-mqttui.sh`.
+For a new installation, extract release 0.1.12 and run `sudo bash scripts/install-mqttui.sh`.
 The installer backs up the program and configuration before making changes.
 Open `http://PI-IP:8088/` or **MQTT-WebUI** in the distributor administration.
 The existing broker and forwarding connections are not restarted; only web services are refreshed.
@@ -83,6 +96,13 @@ Stop only `ugso-mqttui` briefly when copying SQLite files consistently.
 
 ## Français
 
+**Couleurs par instance 0.1.12 :** Chaque instance reçoit une couleur propre, partagée par ses
+appareils et ses lignes. Une légende nomme les instances. Les couleurs sont enregistrées séparément
+dans le navigateur et conservées après rechargement, filtrage ou ajout d'instances. Tailles, vue,
+filtres et identifiants existants sont conservés. Le broker central reste un hexagone orange.
+Les topics Tasmota `tele`/`stat`/`cmnd` restent regroupés. L'animation rétablit ensuite la couleur
+d'origine des lignes. Utiliser le script graphique de la version **0.1.12**.
+
 **Vue appareils 0.1.11 :** La vue initiale regroupe les appareils et les chemins MQTT déduits des
 topics vers le broker, avec les appareils Zigbee sous leur instance Zigbee2MQTT. Les topics Tasmota
 `tele`, `stat` et `cmnd` sont regroupés par appareil. Les formats inconnus sont indiqués comme groupes
@@ -92,12 +112,12 @@ sont disponibles au-dessus du graphe et dans les paramètres. Elles sont désact
 y compris avec d'anciennes préférences. Discovery concerne `homeassistant/#` et `tasmota/discovery/#` ;
 les topics ordinaires `stat/#` et `tele/#` restent visibles. Les topics masqués sont toujours reçus.
 Préférences existantes conservées ; abonnements et transferts inchangés. Utiliser le script graphique
-de la version **0.1.11**.
+de la version actuelle.
 
 **Correction de hauteur 0.1.10 :** La fenêtre du graphe reste à 440 pixels. Seul Fullscreen utilise
 la surface de l'écran. Les messages défilent séparément. La disposition libre répartit les positions
 initiales même sans animation physique. Les préférences sont conservées. Utiliser le même script
-de mise à jour graphique depuis l'archive 0.1.10.
+de mise à jour graphique depuis l'archive actuelle.
 
 **Graphe 0.1.9 :** **Grafik-Einstellungen** dans Message Flow permet de régler la taille des
 nœuds et du broker, la police, l'espacement, la disposition arborescente/libre, la limite de nœuds,
@@ -105,12 +125,12 @@ le périmètre des topics et l'animation. Les préférences sont enregistrées d
 Valeurs initiales : nœuds de 9 pixels, arborescence, 400 nœuds, animation désactivée. La limite et
 le filtre concernent uniquement le graphe ; la réception et le transfert MQTT restent complets.
 Les messages répétés ne font plus grossir les nœuds. L'animation utilise au plus un minuteur
-commun et l'interface n'est initialisée qu'une seule fois. Pour une WebUI existante, extraire 0.1.10
+commun et l'interface n'est initialisée qu'une seule fois. Pour une WebUI existante, extraire 0.1.12
 puis lancer `sudo bash scripts/update-mqttui-graphics.sh`. Le programme, la configuration et les
 données sont sauvegardés ; seul le service UI redémarre. Les identifiants des processus du broker
 et des destinations sont ensuite vérifiés.
 
-Pour une nouvelle installation, extraire la version 0.1.10 puis exécuter `sudo bash scripts/install-mqttui.sh`.
+Pour une nouvelle installation, extraire la version 0.1.12 puis exécuter `sudo bash scripts/install-mqttui.sh`.
 Le programme et la configuration sont sauvegardés avant toute modification.
 Ouvrir `http://IP-DU-PI:8088/` ou **MQTT-WebUI** dans l'administration du distributeur.
 Le broker et les connexions de transfert existantes ne redémarrent pas ; seuls les services Web sont

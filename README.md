@@ -1,4 +1,4 @@
-# UGSo MQTT Verteiler 0.1.11
+# UGSo MQTT Verteiler 0.1.12
 
 Eigenständiger MQTT-Broker mit kompakter Webverwaltung für Raspberry Pi 4 und Linux. Mehrere Zigbee2MQTT-Instanzen verbinden sich mit dem Pi. Home Assistant, ioBroker und andere Systeme können sich direkt anmelden oder über bis zu 20 ausgehende Verbindungen zu ihren eigenen MQTT-Brokern angebunden werden. Statusmeldungen und Steuerbefehle laufen in beide Richtungen über die gewählten MQTT-Topics.
 
@@ -25,7 +25,13 @@ Die automatischen MQTT-Prüfungen verwenden eigene Testdaten auf isolierten Loop
 
 ## Pi vorbereiten
 
-### Optionale MQTT-WebUI (0.1.11)
+### Optionale MQTT-WebUI (0.1.12)
+
+Jede Instanz erhält eine eigene Farbe. Geräte und zugehörige Linien übernehmen diese Farbe;
+eine kompakte Legende zeigt die Zuordnung. Die Farben werden separat im Browser gespeichert,
+damit Neuladen, Filterwechsel und zusätzliche Instanzen bestehende Farben nicht verändern.
+Der zentrale Broker bleibt als orangefarbenes Sechseck erkennbar. Tasmota-Format-Topics
+`tele`/`stat`/`cmnd` behalten eine gemeinsame Farbe für dasselbe Gerät.
 
 Standardansicht: Geräte und ihre aus Topics abgeleiteten MQTT-Datenwege zum Broker.
 Tasmota `tele`/`stat`/`cmnd` werden je Gerät zusammengefasst, Zigbee-Geräte nach Zigbee2MQTT-Instanz.
@@ -80,8 +86,8 @@ Der Pi braucht eine eigene freie IP-Adresse; die Beispieladresse unten muss durc
 Direkt von GitHub herunterladen:
 
 ```bash
-wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.11/ugso-mqtt-distributor-0.1.11.tar.gz
-wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.11/SHA256SUMS.txt
+wget https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.12/ugso-mqtt-distributor-0.1.12.tar.gz
+wget -O SHA256SUMS.txt https://github.com/rockbaer2007/ugso-mqtt-distributor/releases/download/v0.1.12/SHA256SUMS.txt
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
@@ -90,8 +96,8 @@ Nur bei erfolgreicher Prüfsummenprüfung fortfahren. Alle Downloads sind unter 
 Archiv auf den Pi kopieren und dort entpacken. Beispiel mit **fiktiver Pi-Adresse** `192.168.178.50`:
 
 ```bash
-tar -xzf ugso-mqtt-distributor-0.1.11.tar.gz
-cd ugso-mqtt-distributor-0.1.11
+tar -xzf ugso-mqtt-distributor-0.1.12.tar.gz
+cd ugso-mqtt-distributor-0.1.12
 sudo bash install.sh --bind 192.168.178.50 --network 192.168.178.0/24 --mqtt-port 1883 --web-port 8080
 ```
 

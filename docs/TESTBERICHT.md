@@ -1,5 +1,22 @@
 # Prüfbericht MQTT Verteiler
 
+## Version 0.1.12 – Farben je Instanz
+
+Instanzen, zugeordnete Geräte und Linien teilen sich eine Farbe. Die Farbzuordnung liegt in einem
+separaten Browser-Speicher; der bisherige Speicher für Grafik-Einstellungen wird beim Laden nicht
+verändert. Neue Instanzen erhalten unbenutzte Farben, ohne bestehende Zuordnungen zu verschieben.
+Der Broker bleibt orange und sechseckig. Die Legende zeigt nur in der Grafik dargestellte Quellen.
+Topic-Baum und Geräteansicht verwenden dieselbe Zuordnung. Nach einer Meldungsanimation wird die
+ursprüngliche Linienfarbe wiederhergestellt. MQTT-Konfigurationen und IDs werden nicht geändert.
+
+Zwölf Node-Prüfungen erfolgreich: gleiche Farbe für Instanz/Geräte/Linien, unterschiedliche Farben
+für fünf konkrete Basis-Topics sowie 24 synthetische Instanzen, Erhalt bei Neuladen und neuer Instanz,
+unveränderte Graph-IDs und Wiederherstellung nach Animation. Lokaler Chrome-Test mit vier synthetischen
+Zigbee2MQTT-Instanzen und Tasmota-Format: fünf unterschiedliche Legendenfarben und farbige Gerätezweige,
+nach Neuladen identische Farben; Zeichenfläche weiterhin 440 Pixel. Keine Gerätebefehle gesendet.
+Installation und Sichtprüfung von 0.1.12 auf dem Pi stehen noch aus; das Update-Skript sichert vorher
+und prüft Broker-/Zielprozess-IDs sowie den Erhalt der Konfiguration.
+
 ## Version 0.1.11 – Geräteansicht und Grafikfilter
 
 Zwei reine Anzeigefilter blenden `$SYS/#`, `homeassistant/#` und `tasmota/discovery/#` standardmäßig

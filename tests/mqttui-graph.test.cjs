@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 
-function harness(preferences = {}, inputTopics) {
+function harness(preferences = {}, inputTopics, storage = new Map()) {
   class DataSet {
     constructor() { this.items = new Map(); }
     get length() { return this.items.size; }
@@ -19,7 +19,8 @@ function harness(preferences = {}, inputTopics) {
   const context = {
     nodes: undefined, edges: undefined, network: undefined, pinnedNodes: new Set(),
     document: {hidden: false, createElement: () => ({}), getElementById: () => null},
-    localStorage: {getItem: () => JSON.stringify({view: 'topics', ...preferences})},
+    localStorage: {getItem: key => key === 'ugso-mqttui-graph-v1' ? JSON.stringify({view: 'topics', ...preferences}) : storage.get(key),
+      setItem: (key, value) => storage.set(key, value)},
     vis: {DataSet, Network: class {setOptions() {} fit() {} on() {}}},
     setTimeout: fn => { timers.set(++next, fn); return next; },
     clearTimeout: id => timers.delete(id),
@@ -30,7 +31,7 @@ function harness(preferences = {}, inputTopics) {
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../distributor/static/mqttui-graph.js'), 'utf8'), context);
   const app = context.mqttuiApp(); app.init(); app.init();
-  return {context, timers, count: () => initializations,
+  return {context, timers, storage, count: () => initializations,
     flush() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } }};
 }
 
@@ -112,4 +113,56 @@ test('device view merges Tasmota state/commands and preserves slash-containing Z
   assert.equal(h.context.nodes.get('topic:stat/plug/STATUS'), undefined);
   assert.ok(h.context.edges.get('instance:zigbee2mqtt2>device:zigbee2mqtt2/Window'));
   assert.equal(h.context.nodes.get('system:$SYS'), undefined);
+});
+
+const colourTopics = ['zigbee2mqtt/Window/contact', 'zigbee2mqtt-keller/Window/contact',
+  'zigbee2mqtt4/Window/contact', 'zigbee2mqtt2/Window/contact', 'Zigbee_Halle/Window/contact',
+  'tele/plug/SENSOR', 'stat/plug/STATUS', 'cmnd/plug/POWER'];
+
+test('each instance and its devices and edges share a distinct colour', async () => {
+  const h = harness({view: 'devices'}, colourTopics);
+  await new Promise(resolve => setImmediate(resolve));
+  const colours = [];
+  for (const root of ['zigbee2mqtt', 'zigbee2mqtt-keller', 'zigbee2mqtt4', 'zigbee2mqtt2', 'Zigbee_Halle']) {
+    const colour = h.context.nodes.get('instance:' + root).color;
+    colours.push(colour);
+    assert.equal(h.context.nodes.get('device:' + root + '/Window').color, colour);
+    assert.equal(h.context.edges.get('instance:' + root + '>device:' + root + '/Window').baseColor, colour);
+  }
+  assert.equal(new Set(colours).size, colours.length);
+  assert.equal(h.context.nodes.get('device:tasmota/plug').color,
+    h.context.edges.get('broker>device:tasmota/plug').baseColor);
+});
+
+test('colours and graph IDs survive reload, reordered topics and an added instance', async () => {
+  const first = harness({view: 'devices'}, colourTopics);
+  await new Promise(resolve => setImmediate(resolve));
+  const previous = [...first.context.nodes.items.values()];
+  const second = harness({view: 'devices'}, ['zigbee2mqtt-new/New/state', ...colourTopics.toReversed()], first.storage);
+  await new Promise(resolve => setImmediate(resolve));
+  for (const node of previous) assert.equal(second.context.nodes.get(node.id).color, node.color);
+  assert.equal(first.storage.has('ugso-mqttui-graph-v1'), false, 'existing graph preferences are not rewritten');
+});
+
+test('topic view and device view use the same instance colour; pulses restore it', async () => {
+  const topics = harness({animation: true}, colourTopics);
+  await new Promise(resolve => setImmediate(resolve));
+  const devices = harness({view: 'devices', animation: true}, colourTopics, topics.storage);
+  await new Promise(resolve => setImmediate(resolve));
+  const expected = topics.context.nodes.get('topic:zigbee2mqtt-keller/Window/contact').color;
+  assert.equal(devices.context.nodes.get('device:zigbee2mqtt-keller/Window').color, expected);
+  const edgeID = 'instance:zigbee2mqtt-keller>device:zigbee2mqtt-keller/Window';
+  devices.context.updateNetwork({topic: 'zigbee2mqtt-keller/Window/contact'});
+  assert.equal(devices.context.edges.get(edgeID).color.color, '#22c55e');
+  devices.flush();
+  assert.equal(devices.context.edges.get(edgeID).color.color, expected);
+});
+
+test('more than twelve instances still receive distinct visible colours', async () => {
+  const h = harness({view: 'devices'}, Array.from({length: 24}, (_, i) => 'zigbee2mqtt-' + i + '/Window/contact'));
+  await new Promise(resolve => setImmediate(resolve));
+  const instances = [...h.context.nodes.items.values()].filter(node => node.id.startsWith('instance:'));
+  assert.equal(instances.length, 24);
+  assert.equal(new Set(instances.map(node => node.color)).size, 24);
+  assert.ok(instances.every(node => /^#[0-9a-f]{6}$/.test(node.color)));
 });

@@ -2,6 +2,43 @@
 (() => {
   'use strict';
   const KEY = 'ugso-mqttui-graph-v1';
+  const COLOR_KEY = 'ugso-mqttui-instance-colors-v1';
+  const palette = ['#38bdf8', '#a78bfa', '#4ade80', '#fb7185', '#facc15', '#2dd4bf',
+    '#f472b6', '#fb923c', '#818cf8', '#a3e635', '#e879f9', '#22d3ee'];
+  const instanceColors = new Map();
+  try {
+    const saved = JSON.parse(localStorage.getItem(COLOR_KEY));
+    if (Array.isArray(saved)) for (const pair of saved.slice(0, 1000)) {
+      if (Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' &&
+          pair[0].length <= 256 && /^#[0-9a-f]{6}$/i.test(pair[1]) &&
+          ![...instanceColors.values()].includes(pair[1].toLowerCase())) {
+        instanceColors.set(pair[0], pair[1].toLowerCase());
+      }
+    }
+  } catch (_) { /* fresh browser or unavailable storage */ }
+  function sourceFor(topic) {
+    const parts = topic.split('/');
+    if (parts[0] === '$SYS' || parts[0] === 'homeassistant' ||
+        (parts[0] === 'tasmota' && parts[1] === 'discovery')) return null;
+    return ['tele', 'stat', 'cmnd'].includes(parts[0]) ? 'tasmota' : parts[0];
+  }
+  function instanceColor(source) {
+    if (source === null) return '#94a3b8';
+    if (!instanceColors.has(source)) {
+      const used = new Set(instanceColors.values());
+      let color = palette.find(candidate => !used.has(candidate));
+      // Extend the palette for large installations without reusing an existing colour.
+      for (let index = instanceColors.size; !color; index++) {
+        const value = Math.imul(index + 1, 2654435761) >>> 0;
+        const candidate = '#' + [16, 8, 0].map(shift =>
+          (96 + ((value >>> shift) & 255) % 144).toString(16).padStart(2, '0')).join('');
+        if (!used.has(candidate)) color = candidate;
+      }
+      instanceColors.set(source, color);
+      try { localStorage.setItem(COLOR_KEY, JSON.stringify([...instanceColors])); } catch (_) { /* session-only */ }
+    }
+    return instanceColors.get(source);
+  }
   const defaults = Object.freeze({nodeSize: 9, brokerSize: 18, fontSize: 14,
     spacing: 170, maxNodes: 400, layout: 'tree', view: 'devices', animation: false,
     physics: false, prefix: '', showSys: false, showDiscovery: false});
@@ -33,6 +70,7 @@
   let summary;
   let dialog;
   let toggles;
+  let legend;
   function title(text) {
     const span = document.createElement('span');
     span.textContent = text;
@@ -46,7 +84,9 @@
   }
   function graphPath(topic) {
     const parts = topic.split('/');
-    const item = (id, label, level, color = '#38bdf8') => ({id, label, level, color, title: title(topic), size: settings.nodeSize});
+    const source = sourceFor(topic);
+    const item = (id, label, level, color = instanceColor(source)) =>
+      ({id, label, level, color, source, title: title(topic), size: settings.nodeSize});
     if (settings.view === 'topics') return parts.map((part, index) =>
       item('topic:' + parts.slice(0, index + 1).join('/'), part || '(leer)', index + 1));
     if (parts[0] === '$SYS') return [item('system:$SYS', 'Brokerstatistik ($SYS)', 1, '#94a3b8')];
@@ -57,7 +97,7 @@
       return [item('device:tasmota/' + parts[1], parts[1], 1)];
     }
     if (/^(zigbee2mqtt|zigbee[_-])/i.test(parts[0]) && parts.length > 1) {
-      const instance = item('instance:' + parts[0], parts[0], 1, '#f59e0b');
+      const instance = item('instance:' + parts[0], parts[0], 1);
       if (parts[1] === 'bridge') return [instance];
       // The shortest published parent topic preserves names containing '/'.
       let end = parts.length;
@@ -71,7 +111,7 @@
     }
     // Unknown formats remain explicitly labelled topic groups, not invented devices.
     const group = parts.slice(0, 2).join('/');
-    return [item('group:' + group, 'Topicgruppe: ' + group, 1, '#94a3b8')];
+    return [item('group:' + group, 'Topicgruppe: ' + group, 1)];
   }
   function options() {
     const tree = settings.layout === 'tree';
@@ -95,7 +135,7 @@
       summary.textContent = `${nodes.length} Knoten · ${topics.size} bekannte Topics · Grenze ${settings.maxNodes}` +
         (nodes.length >= settings.maxNodes ? ' · Grafik begrenzt; Topic-Bereich eingrenzen.' : '') +
         ' · ' + (settings.view === 'devices' ? 'MQTT-Datenwege aus Topics; keine Funknetzkarte' : 'Topic-Ansicht') +
-        ' · MQTT-Empfang unverändert · Grafik 0.1.11';
+        ' · MQTT-Empfang unverändert · Grafik 0.1.12';
     }
   }
   function rebuild(fit = false) {
@@ -116,7 +156,8 @@
           if (entries.length >= settings.maxNodes) break;
           ids.add(ident);
           entries.push(entry);
-          links.push({id: parent + '>' + ident, from: parent, to: ident});
+          links.push({id: parent + '>' + ident, from: parent, to: ident,
+            baseColor: entry.color, color: {color: entry.color, inherit: false}});
         }
         parent = ident;
       }
@@ -138,6 +179,17 @@
       }
     }
     info();
+    if (legend) {
+      legend.replaceChildren();
+      const visible = new Map(entries.filter(entry => entry.source != null).map(entry => [entry.source, entry.color]));
+      for (const [source, color] of visible) {
+        const label = document.createElement('span'); label.className = 'ugso-legend-item';
+        const swatch = document.createElement('span'); swatch.className = 'ugso-legend-swatch';
+        swatch.style.backgroundColor = color;
+        const text = document.createElement('span'); text.textContent = source === 'tasmota' ? 'Tasmota / MQTT-Format' : source;
+        label.append(swatch, text); legend.append(label);
+      }
+    }
     if (fit) network.fit({animation: false});
   }
   function schedule() {
@@ -152,7 +204,10 @@
   function clearPulse() {
     pulseTimer = null;
     for (const ident of pulseNodes) if (nodes.get(ident)) nodes.update({id: ident, borderWidth: 1});
-    for (const ident of pulseEdges) if (edges.get(ident)) edges.update({id: ident, width: 1, color: {color: '#64748b'}});
+    for (const ident of pulseEdges) {
+      const edge = edges.get(ident);
+      if (edge) edges.update({id: ident, width: 1, color: {color: edge.baseColor, inherit: false}});
+    }
     pulseNodes.clear(); pulseEdges.clear();
   }
   window.updateNetwork = message => {
@@ -228,6 +283,9 @@
     toggles.innerHTML = '<label><input type="checkbox" data-setting="showSys"> $SYS anzeigen</label>' +
       '<label title="homeassistant/# und tasmota/discovery/#"><input type="checkbox" data-setting="showDiscovery"> Discovery anzeigen</label>';
     canvas.before(toggles);
+    legend = document.createElement('div'); legend.id = 'ugso-graph-legend';
+    legend.setAttribute('aria-label', 'Instanzfarben');
+    canvas.before(legend);
     for (const key of ['showSys', 'showDiscovery']) {
       const checkbox = toggles.querySelector(`[data-setting="${key}"]`);
       checkbox.checked = settings[key];
@@ -264,7 +322,7 @@
       }
       saveSettings(value); dialog.close();
     });
-    info();
+    rebuild(false);
   }
   const originalApp = window.mqttuiApp;
   window.mqttuiApp = () => {
